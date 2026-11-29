@@ -1,6 +1,6 @@
 # FOpenTool developer notes
 
-Everything a developer (or Claude, after a context reset) needs to continue. Read this before changing `index.html`.
+Everything a developer (or Claude, after a context reset) needs to continue. Read this before changing the sources (`src/`, built into `index.html`).
 Machine-specific details (paths on the owner's PC, account names, the Ftool test toolkit) are in `.claude/LOCAL_NOTES.md`, which is not committed.
 
 ## Goals and working rules
@@ -11,22 +11,22 @@ Machine-specific details (paths on the owner's PC, account names, the Ftool test
 4. **Every new result should be traceable**: show the formula and the substituted values, so students can check homework.
 5. **One self-contained file to ship**: the app people open is `index.html`, which runs offline by double-clicking, with nothing to install and nothing loaded from the internet. Today it is all hand-written HTML, CSS and JS.
    - **Libraries are allowed** when a feature really needs one (PDF or DXF export, for example). Paste the library's code into the file (minified, with its license comment) instead of loading it from a CDN. MIT, BSD or Apache licenses only. List each one below with its version and license. Don't add a library for something a few dozen lines can do.
-   - **Splitting the source is allowed** once `index.html` gets hard to work on: put modules under `src/` and add a small build script (Python or Node, no npm dependencies needed to run it) that joins them into `index.html`. Commit the built `index.html` as well, so the repository still has a file you can open directly and publish as the artifact. Document the build command here and in the README.
+   - **The source is split** (session 6): `src/head.html` (HTML and CSS up to `<script>`), `src/js/NN-name.js` (the script, in numbered parts joined in name order), `src/tail.html` (`</script>`). `python build.py` joins them byte for byte into `index.html`; `python build.py --check` tells whether `index.html` is current. Edit only `src/`, build, and commit both the sources and the built `index.html` (the file people open and the artifact). A new part goes in with a number that puts it in the right place; everything still shares one global script scope.
    - Libraries in use: none yet. Embedded data: the profile tables (standard catalog dimensions of Brazilian welded and electro-welded shapes, Gerdau-Açominas, AISC, Mills and Vallourec, as listed by Ftool 4.01), in the generated `PROF_SRC` block.
 6. **Verify numerically** before shipping: hand calculations in the browser console, and comparison with Ftool on the same model when possible (see "Verification").
 7. The owner sends screenshots of differences from Ftool. Treat each as a bug to fix exactly.
 
 ## Release routine
 
-1. Edit `index.html`.
+1. Edit the files in `src/`, then run `python build.py` (never edit `index.html` by hand: the next build overwrites it).
 2. Test in a browser (`.claude/launch.json` serves the folder on port 8766: open `http://localhost:8766/index.html`; the built-in browser pane cannot open `file://`).
 3. Update `README.md` (features / not yet implemented) and tick `ROADMAP.md`.
 4. Commit with the attribution line `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and push to `main` (private repo).
 5. Republish the claude.ai artifact so the shared link stays current (URL in `.claude/LOCAL_NOTES.md`).
 
-## Code map (`index.html`)
+## Code map (`src/js/`, one part per `/* ===` banner)
 
-Search for the `/* ===` banners. In order:
+Parts: 01-base (`$`, storage keys), 02-icons, 03-units, 04-model, 05-profiles, 06-solver, 07-trains, 08-ui-state, 09-geometry, 10-drawing, 11-fbd (free-body diagrams, cuts, method of sections), 12-drawing-results (deformed, diagrams, reactions, section view), 13-results, 14-chrome, 15-side, 16-transform, 17-keyboard, 18-canvas, 19-toolbar, 20-menus, 21-tools (Tools menu), 22-files, 23-vector, 24-profile-data (generated `PROF_SRC`), 25-boot. In order:
 
 | Section | What is there |
 |---|---|

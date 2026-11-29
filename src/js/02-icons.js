@@ -1,0 +1,72 @@
+/* ================= Icons (drawn for this app) ================= */
+const IC={
+ new:'<path d="M5 2.5h7l3.5 3.5v11.5H5z M12 2.5V6h3.5" fill="#fff" stroke="#222" stroke-width="1.1"/>',
+ open:'<path d="M2 6.5h5.5l1.5 1.5h7v8.5H2z" fill="#F6CF57" stroke="#8C6B00"/><path d="M4 10h14l-2.5 6.5H2z" fill="#FBE29A" stroke="#8C6B00"/>',
+ save:'<path d="M3 3h12l2 2v12H3z" fill="#2B2B2B"/><path d="M6 3h7v5H6z" fill="#fff"/><path d="M5.5 11h9v6h-9z" fill="#E8E8E8"/>',
+ print:'<path d="M6 3h8v4H6z" fill="#fff" stroke="#333"/><path d="M3 7h14v7H3z" fill="#9A9A9A" stroke="#333"/><path d="M6 12h8v5H6z" fill="#fff" stroke="#333"/>',
+ copy:'<path d="M4 3h7v10H4z" fill="#fff" stroke="#333"/><path d="M8 7h8v11H8z" fill="#DDE8FF" stroke="#333"/>',
+ undo:'<path d="M5 8h7a4 4 0 0 1 0 8H8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 4.5v7l-3-3.5z" fill="currentColor" transform="translate(3 0)"/>',
+ redo:'<path d="M15 8H8a4 4 0 0 0 0 8h4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4.5v7l3-3.5z" fill="currentColor"/>',
+ mat:'<path d="M3 15l4-9h6l4 9z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="9" r="3.3" fill="#fff" stroke="currentColor" stroke-width="1.4"/><path d="M10.4 11.4l3 3" stroke="currentColor" stroke-width="2"/>',
+ sec:'<path d="M4 3.5h12v2.6h-4.5v7.8H16v2.6H4v-2.6h4.5V6.1H4z" fill="currentColor"/>',
+ sup:'<path d="M10 4l6 10H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 16.5h15" stroke="currentColor" stroke-width="1.6"/>',
+ hinge:'<path d="M2 16L8.2 11.4 M11.8 8.6L18 4" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.6" fill="#fff" stroke="currentColor" stroke-width="1.5"/>',
+ dc:'<path d="M4 17V5h12v12" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 5h12v3H4z" fill="currentColor" opacity=".55"/>',
+ nodal:'<circle cx="10" cy="11" r="2" fill="currentColor"/><path d="M10 2v6M7.5 5.5L10 8.5l2.5-3M2 11h5M4.5 8.5L7.5 11l-3 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14 7a5 5 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+ endm:'<path d="M3 11h14" stroke="currentColor" stroke-width="1.6"/><path d="M6 6.5a4 4 0 1 0 0 9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M14 6.5a4 4 0 1 1 0 9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 5l2.5 1.5L5 8.5z M15 5l-2.5 1.5L15 8.5z" fill="currentColor"/>',
+ unif:'<path d="M3 4h14M4 4v10M8 4v10M12 4v10M16 4v10M2.5 16.5h15" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.6 12l1.4 2.4L5.4 12M6.6 12L8 14.4 9.4 12M10.6 12l1.4 2.4 1.4-2.4M14.6 12l1.4 2.4 1.4-2.4" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+ lin:'<path d="M3 11L17 4M4 10.5V15M8 8.5V15M12 6.5V15M16 4.5V15M2.5 16.5h15" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+ therm:'<path d="M8.5 3.5a1.5 1.5 0 0 1 3 0v8.3a3.2 3.2 0 1 1-3 0z" fill="#fff" stroke="currentColor" stroke-width="1.3"/><circle cx="10" cy="14.6" r="2" fill="currentColor"/><path d="M10 8v6" stroke="currentColor" stroke-width="1.6"/>',
+ diag:'<path d="M2 15L6 5l4 10 4-10 4 10" fill="none" stroke="currentColor" stroke-width="1.7"/>',
+ il:'<path d="M2 6h16" stroke="currentColor" stroke-width="1.2"/><path d="M2 6l6 9 10-9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2v4" stroke="currentColor" stroke-width="1.6"/>',
+ env:'<path d="M3 5h14v10H3z" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M3 5l7 6 7-6" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+ N:'<path d="M9 5v10M11 5v10" stroke="currentColor" stroke-width="1.6"/><path d="M8 10H2M12 10h6" stroke="currentColor" stroke-width="1.4"/><path d="M8 10L5 8v4zM12 10l3-2v4z" fill="currentColor"/>',
+ V:'<path d="M7 3v12M13 5v12" stroke="currentColor" stroke-width="1.6"/><path d="M7 2l-2.5 3.5h5zM13 18l-2.5-3.5h5z" fill="currentColor"/><path d="M3 10h14" stroke="currentColor" stroke-width="1"/>',
+ M:'<path d="M3 10h14" stroke="currentColor" stroke-width="1.4"/><path d="M7.5 5a5 5 0 1 0 0 10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12.5 5a5 5 0 1 1 0 10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 3.2l3 1.8-3 1.8zM14 3.2l-3 1.8 3 1.8z" fill="currentColor"/>',
+ D:'<path d="M2 8h16" stroke="currentColor" stroke-width="1" opacity=".5"/><path d="M2 8c4 0 4 6 8 6s5-5 8-6" fill="none" stroke="currentColor" stroke-width="1.7"/>',
+ S:'<path d="M2 17h16" stroke="currentColor" stroke-width="1"/><text x="3" y="15" font-size="15" font-style="italic" font-family="Times New Roman,serif" fill="currentColor">σ</text><path d="M12 4h5v12h-5z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M12 4l5 12" stroke="#D00000" stroke-width="1.2"/>',
+ F:'<path d="M2 9h16" stroke="currentColor" stroke-width="2"/><path d="M10 2v4" stroke="currentColor" stroke-width="1.4"/><path d="M10 8l-2.3-3h4.6z" fill="currentColor"/><path d="M4 18v-5M16 18v-5" stroke="#800000" stroke-width="1.4"/><path d="M4 10.3l-2.3 3h4.6zM16 10.3l-2.3 3h4.6z" fill="#800000"/>',
+ pick:'<path d="M3 15L15 3" stroke="currentColor" stroke-width="1.4"/><path d="M6 6l8 8" stroke="#D00000" stroke-width="2"/><path d="M4 17h12" stroke="currentColor" stroke-width="1"/>',
+ stepDiv:'<path d="M2 10h16" stroke="#999" stroke-width="1.6"/><path d="M3 6.5v7M7.7 6.5v7M12.3 6.5v7M17 6.5v7" stroke="#00007A" stroke-width="1.6"/>',
+ stepStart:'<path d="M2 10h16" stroke="#999" stroke-width="1.6"/><path d="M3 6.5v7M7 6.5v7M11 6.5v7M15 6.5v7M17 6.5v7" stroke="#00007A" stroke-width="1.6"/>',
+ select:'<path d="M5 2v14l3.5-3.5 2.6 5.5 2-1-2.6-5.4H15z" fill="#fff" stroke="#111" stroke-width="1.1"/>',
+ member:'<path d="M3 17L17 3" stroke="currentColor" stroke-width="1.7"/>',
+ node:'<circle cx="10" cy="10" r="2.6" fill="currentColor"/>',
+ dim:'<path d="M3 5v11M17 5v11M3 13h14" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 13l3-2v4zM17 13l-3-2v4z" fill="currentColor"/>',
+ kbd:'<rect x="2" y="6" width="16" height="9" rx="1" fill="#fff" stroke="#333"/><path d="M4 8.5h1M6.5 8.5h1M9 8.5h1M11.5 8.5h1M14 8.5h2M4 11h1M6.5 11h1M9 11h1M11.5 11h1M14 11h2M6 13.2h8" stroke="#333" stroke-width="1.2"/>',
+ del:'<path d="M4 4l12 12M16 4L4 16" stroke="#333" stroke-width="1.8"/>',
+ trf:'<circle cx="5" cy="5" r="1.6" fill="#777"/><circle cx="10" cy="4" r="1.6" fill="#777"/><circle cx="12.5" cy="12.5" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12.5 10.2v4.6M10.2 12.5h4.6" stroke="currentColor" stroke-width="1.4"/>',
+ redraw:'<rect x="2.5" y="3" width="15" height="10" fill="#9CC9F5" stroke="#333"/><path d="M7 16.5h6M10 13v3.5" stroke="#333" stroke-width="1.4"/><path d="M6 8h8" stroke="#D00000" stroke-width="1.4"/>',
+ fit:'<circle cx="10" cy="10" r="7.5" fill="#2E7BD6"/><path d="M4 7c2 1 3-1 5 0s1 3 3 3 2-2 4-1M5 13c2-1 3 1 5 1" fill="none" stroke="#5BC236" stroke-width="2.2"/>',
+ zoom:'<circle cx="8.5" cy="8.5" r="5" fill="#fff" stroke="#222" stroke-width="1.5"/><path d="M12.3 12.3L17 17" stroke="#222" stroke-width="2.2"/>',
+ zin:'<circle cx="8.5" cy="8.5" r="5" fill="#fff" stroke="#222" stroke-width="1.5"/><path d="M12.3 12.3L17 17" stroke="#222" stroke-width="2.2"/><path d="M6 8.5h5M8.5 6v5" stroke="#222" stroke-width="1.4"/>',
+ zout:'<circle cx="8.5" cy="8.5" r="5" fill="#fff" stroke="#222" stroke-width="1.5"/><path d="M12.3 12.3L17 17" stroke="#222" stroke-width="2.2"/><path d="M6 8.5h5" stroke="#222" stroke-width="1.4"/>',
+ lnew:'<path d="M5 2.5h7l3.5 3.5v11.5H5z" fill="#fff" stroke="currentColor"/><path d="M7 8h6M7 10.5h6M7 13h6" stroke="currentColor"/>',
+ limp:'<path d="M7 2.5h7l3 3v10H7z" fill="#fff" stroke="currentColor"/><path d="M2 9h7v8H2z" fill="#222"/><path d="M3.5 9h4v3h-4z" fill="#fff"/>',
+ lren:'<path d="M5 2.5h7l3.5 3.5v11.5H5z" fill="#fff" stroke="currentColor"/><path d="M8 15l1-3 6-6 2 2-6 6z" fill="#fff" stroke="#222"/>',
+ ldel:'<path d="M5 2.5h7l3.5 3.5v11.5H5z" fill="#fff" stroke="currentColor"/><path d="M4 5l12 11M16 5L4 16" stroke="#D00000" stroke-width="2"/>',
+ lcon:'<path d="M3 5h7v9H3z" fill="#fff" stroke="currentColor"/><path d="M9 8h8v10H9z" fill="#fff" stroke="currentColor"/><path d="M11 13h4M13 11v4" stroke="#D00000" stroke-width="1.4"/>',
+ asel:'<path d="M3 15h14" stroke="currentColor" stroke-width="1.4"/><path d="M4 3l5 5-2 .5 2 3-1.2.8-2-3L4 10z" fill="#fff" stroke="#111"/><path d="M11 3h5v6h-5z" fill="#fff" stroke="currentColor"/>',
+ aall:'<path d="M3 15h14" stroke="currentColor" stroke-width="1.4"/><path d="M11 2h5v6h-5z" fill="#fff" stroke="currentColor"/><text x="3" y="13" font-size="7" font-weight="700" fill="currentColor" font-family="Arial">all</text>',
+ aun:'<path d="M3 15h14" stroke="currentColor" stroke-width="1.4"/><path d="M5 4c0 4 2 6 5 7" fill="none" stroke="#D00000" stroke-width="1.6"/><path d="M11 2h5v6h-5z" fill="#fff" stroke="currentColor"/><path d="M11.5 2.5l4 5M15.5 2.5l-4 5" stroke="#D00000" stroke-width="1.3"/>',
+ aapp:'<path d="M3 15h14" stroke="currentColor" stroke-width="1.4"/><path d="M5 4c0 4 2 6 5 7" fill="none" stroke="#D00000" stroke-width="1.6"/><path d="M8.5 9.5L10.5 11.3 8 12.5z" fill="#D00000"/><path d="M11 2h5v6h-5z" fill="#fff" stroke="currentColor"/>',
+ mirH:'<path d="M10 2v16" stroke="#777" stroke-width="1" stroke-dasharray="2 1.5"/><path d="M8 5L2.5 10 8 15z" fill="currentColor"/><path d="M12 5l5.5 5L12 15z" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+ mirV:'<path d="M2 10h16" stroke="#777" stroke-width="1" stroke-dasharray="2 1.5"/><path d="M5 8L10 2.5 15 8z" fill="currentColor"/><path d="M5 12l5 5.5 5-5.5z" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+ rotL:'<path d="M15.5 12.5A6 6 0 1 1 13 5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 2.5l4.5 2.2-3.6 3.4z" fill="currentColor"/>',
+ rotR:'<path d="M4.5 12.5A6 6 0 1 0 7 5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 2.5L5 4.7l3.6 3.4z" fill="currentColor"/>',
+ pfirst:'<path d="M5 4v12" stroke="currentColor" stroke-width="1.8"/><path d="M11 4L6 10l5 6zM16 4l-5 6 5 6z" fill="currentColor"/>',
+ pprev:'<path d="M12 4L6 10l6 6z" fill="currentColor"/>',
+ pnext:'<path d="M8 4l6 6-6 6z" fill="currentColor"/>',
+ plast:'<path d="M15 4v12" stroke="currentColor" stroke-width="1.8"/><path d="M4 4l5 6-5 6zM9 4l5 6-5 6z" fill="currentColor"/>',
+ sfree:'<path d="M2 12h16" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="12" r="2.4" fill="currentColor"/><path d="M10 3v5" stroke="#D00000" stroke-width="1.4"/>',
+};
+const svg=n=>`<svg viewBox="0 0 20 20" aria-hidden="true">${IC[n]}</svg>`;
+function paintIcons(){
+  const map={bNew:'new',bOpen:'open',bSave:'save',bPrint:'print',bClip:'copy',bUndo:'undo',bRedo:'redo',bKbd:'kbd',bDel:'del',bTrf:'trf',bRedraw:'redraw',bFit:'fit',bZin:'zin',bZout:'zout',bStepDiv:'stepDiv',bStepStart:'stepStart',bIlPick:'pick'};
+  for(const [id,n] of Object.entries(map)) $('#'+id).innerHTML=svg(n);
+  $$('[data-panel]').forEach(b=>b.innerHTML=svg(b.dataset.panel));
+  $$('[data-rmode]').forEach(b=>b.innerHTML=svg(b.dataset.rmode));
+  $$('[data-q]').forEach(b=>b.innerHTML=svg(b.dataset.q));
+  $$('[data-tool]').forEach(b=>b.innerHTML=svg(b.dataset.tool));
+}
+

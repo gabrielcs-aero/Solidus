@@ -30,6 +30,8 @@ Still to do:
 - [x] Support, spring, hinge, rigid-member, thermal-load and reaction drawing as in Ftool; report wording for rigid members and members without loads
 - [ ] Export Model Screen formats: PDF, EMF, EPS, PostScript, CGM, DGN
 
+Maintenance: [x] sources split into `src/` with `build.py` (session 6).
+
 ## Stage 2: Mechanics of Solids 1 (FGA0154)
 
 Follows the course content in order: rigid-body equilibrium, structural analysis, stresses and strains, axial deformation, and geometry of masses.

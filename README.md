@@ -2,7 +2,9 @@
 
 An open-source, browser-based program for linear-elastic analysis of two-dimensional frames and trusses. Its interface and workflow follow Ftool (PUC-Rio), so anyone who already uses Ftool can work without relearning. The goal is to match Ftool first and then improve on it.
 
-Everything is in one file, `index.html`. Open it in a browser. Nothing to install, no build step, no server.
+Everything is in one file, `index.html`. Open it in a browser. Nothing to install, no server.
+
+For developers: the sources are in `src/` (`head.html`, the script in numbered parts under `src/js/`, `tail.html`). `python build.py` joins them into `index.html` (no dependencies); `python build.py --check` verifies it is current. Commit the built `index.html` with the sources.
 
 ## Features
 
