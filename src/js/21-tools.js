@@ -6,7 +6,7 @@ function toolDlg(title,body,mount){ dlg(title,body,el=>{ $('.dlg').classList.add
 const slug=t=>String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'diagram';
 async function savePNG(c,name){ const b=await new Promise(r=>c.toBlob(r,'image/png')); if(!b) return; ui.msg=await saveFile(name,new Uint8Array(await b.arrayBuffer()),'image/png'); renderTop(); }
 function canvasExport(el,title){ el.querySelectorAll('canvas').forEach((c,i)=>{ if(c.dataset.exp) return; c.dataset.exp='1'; const w=document.createElement('div');
-    w.style.cssText=`position:relative;display:${/%/.test(c.style.width)?'block':'inline-block'};vertical-align:top`; c.replaceWith(w); w.appendChild(c);
+    w.style.cssText=`position:relative;display:block;${/%/.test(c.style.width)?'':'width:fit-content;'}max-width:100%`; c.replaceWith(w); w.appendChild(c);
     const b=document.createElement('button'); b.className='pb'; b.textContent='PNG'; b.title='Save this diagram as a PNG image'; b.style.cssText='position:absolute;top:2px;right:2px;min-width:0;height:19px;padding:0 5px;font-size:10.5px;opacity:.8';
     b.onclick=()=>savePNG(c,`${slug(title)}${i?'-'+(i+1):''}.png`); w.appendChild(b); }); }
 { const b=document.createElement('button'); b.className='pb'; b.textContent='PNG'; b.title='Save the section view as a PNG image'; b.style.cssText='position:absolute;top:2px;right:2px;min-width:0;height:19px;padding:0 5px;font-size:10.5px;opacity:.8;z-index:1';
