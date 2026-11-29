@@ -18,7 +18,7 @@ function secOrientRow(cur){ const ops=cur?orientOps(cur.type,cur.orient,cur):[nu
   return `<div class="row">${[['mirH','Mirror section horizontally'],['mirV','Mirror section vertically'],['rotL','Rotate section counterclockwise'],['rotR','Rotate section clockwise']].map(([ic,t],i)=>ib('sec-or:'+i,ic,t,ops[i]==null)).join('')}</div>`; }
 // As in Ftool: type a label, then press Enter or pick a type. Esc cancels.
 function createForm(k){ let sel='';
-  if(k==='mat') sel=`<label class="nl" for="newType">Material type:</label><select id="newType" size="4">${Object.entries(MAT_TYPES).map(([t,v])=>`<option value="${t}" ${t==='generic'?'selected':''}>${v[0]}</option>`).join('')}</select>`;
+  if(k==='mat') sel=`<label class="nl" for="newType">Material type:</label><select id="newType" size="4">${Object.entries(MAT_TYPES).map(([t,v])=>`<option value="${t}" ${t==='generic'?'selected':''}>${v[0]}</option>`).join('')}</select><label class="nl" for="newPreset" title="BFT: E, ν, α and strengths from the literature">Preset (literature):</label><select id="newPreset"><option value="">None (type defaults)</option>${MAT_PRESETS.map(p=>`<option value="${p.k}">${p.name}</option>`).join('')}</select>`;
   if(k==='sec'){ const cur=ui.newSecType||'integral';
     sel=`<div class="tree">${SEC_TREE.map(([g,items])=>`<details open><summary>${g}</summary>${items.map(([t,l])=>`<label class="ck${t?'':' na'}" ${t?'':'title="Not available yet"'}><input type="checkbox" data-st="${t||''}" ${t===cur?'checked':''} ${t?'':'disabled'}> ${l}</label>`).join('')}</details>`).join('')}</div>`; }
   return `<div class="newf"><label class="nl" for="newName">New Label:</label><input id="newName" autocomplete="off">${sel}</div><div class="btnrow" style="flex-direction:column;align-items:center;margin-top:14px"><button class="pb" data-act="new-ok">Done</button><button class="pb" data-act="cancel">Cancel</button></div>`; }
@@ -26,7 +26,8 @@ function createItem(P,type){ const inp=$('#newName'), name=inp?inp.value.trim():
   if(!name){ ui.msg=`Type a label for the new ${P==='sec'?'section':P==='mat'?'material':'load'}, then press Enter.`; renderTop(); if(inp) inp.focus(); return; }
   if(L_(P).some(x=>x.name===name)){ ui.msg='Use a label different from the existing ones.'; renderTop(); inp.focus(); return; }
   ui.msg=''; commit(()=>{ let o={name};
-    if(P==='mat'){ const t=MAT_TYPES[type]; o={...o,type,E:t[1],nu:t[2],alpha:t[3],gamma:t[4]}; }
+    if(P==='mat'){ const pr=MAT_PRESETS.find(p=>p.k===$('#newPreset')?.value); if(pr) o={...o,type:pr.type,E:pr.E,nu:pr.nu,alpha:pr.alpha,gamma:pr.gamma,fail:{sy:pr.sy,st:pr.st,sc:pr.sc},preset:pr.name};
+      else { const t=MAT_TYPES[type]; o={...o,type,E:t[1],nu:t[2],alpha:t[3],gamma:t[4]}; } }
     if(P==='sec') o={...o,type,orient:0,p:PROF_DEF[type]?{ty:0,di:0,ii:0,pref:type==='vallourec'}:Object.fromEntries((type==='integral'?['A','As','I','d','yb']:SEC_TYPES[type].p).map(k=>[k,0]))};   /* Ftool starts every field at 0 */
     if(P==='nodal') o={...o,fx:0,fy:0,mz:0}; if(P==='endm') o={...o,ma:0,mb:0}; if(P==='unif') o={...o,dir:'global',qx:0,qy:0};
     if(P==='lin') o={...o,dir:'global',pxi:0,pyi:0,pxj:0,pyj:0}; if(P==='therm') o={...o,tt:0,tb:0};
@@ -86,7 +87,8 @@ function panelBody(k){ let cur=item(k,M.cur[k]); if(!cur){ if(k==='mat'||k==='se
   return panelBody._fields(k,cur); }
 panelBody._fields=function(k,cur){
   switch(k){
-    case 'mat': return `<p class="sh">${MAT_TYPES[cur.type]?.[0]||''}</p>${fld('E','E','E',cur.E)}${fld('ν','nu','nu',cur.nu)}${fld('α','alpha','alpha',cur.alpha)}`;
+    case 'mat': { const st=matStrength(cur); return `<p class="sh">${MAT_TYPES[cur.type]?.[0]||''}</p>${fld('E','E','E',cur.E)}${fld('ν','nu','nu',cur.nu)}${fld('α','alpha','alpha',cur.alpha)}
+      <p class="sh" style="margin-top:10px" title="BFT: used by Tools > Failure Criteria">Strength</p>${fld('σY','fail.sy','stress',st?.sy)}${fld('σt','fail.st','stress',st?.st)}${fld('σc','fail.sc','stress',st?.sc)}${cur.type?`<p class="tnote" style="margin:2px 0 0;text-align:center">${st?esc(st.src):'Generic material: type the strengths.'}</p>`:''}`; }
     case 'sec': { if(PROF_DEF[cur.type]) return profPanel(cur); const P=secCalc(cur), T=SEC_TYPES[cur.type], ro=cur.type!=='integral';
       let h=`<p class="sh">${T.label}</p>${secSketch(cur)}`;
       if(cur.type==='girder'){ // Ftool lays the girder's eight sizes out in two columns, the unit at the end of each row
@@ -226,7 +228,7 @@ side.addEventListener('change',e=>{ const el=e.target, k=el.dataset.k; if(!k) re
   if(k.startsWith('prof.')){ profEdit(cur,k.slice(5),el); return; }
   if(k==='dir'){ commit(()=>{ cur.dir=el.value; }); return; }
   const v=pnum(el.value); if(v==null){ renderSide(); return; }
-  commit(()=>{ const val=fromD(el.dataset.cat,v); if(k.startsWith('p.')) cur.p[k.slice(2)]=val; else cur[k]=val; });
+  commit(()=>{ const val=fromD(el.dataset.cat,v); if(k.startsWith('p.')) cur.p[k.slice(2)]=val; else if(k.startsWith('fail.')){ const s0=matStrength(cur)||{}; cur.fail={sy:s0.sy??0,st:s0.st??0,sc:s0.sc??0,[k.slice(5)]:Math.abs(val)}; delete cur.preset; } else cur[k]=val; });
 });
 side.addEventListener('input',e=>{ if(e.target.id==='fbdX'&&ui.fbd){ ui.fbd.x=+e.target.value; const sc=side.scrollTop; renderSide(); side.scrollTop=sc; draw(); const el=$('#fbdX'); if(el) el.focus(); } });
 side.addEventListener('change',e=>{ if(e.target.id==='fbdO'){ ui.fbdO=e.target.value==='o'?'o':+e.target.value; renderSide(); draw(); } });

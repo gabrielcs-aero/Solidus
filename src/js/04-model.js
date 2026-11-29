@@ -6,6 +6,22 @@ function newModel(){ return {v:2,units:defUnits('SI'),disp:defDisplay(),opt:{sup
   cur:{mat:null,sec:null,nodal:null,endm:null,unif:null,lin:null,therm:null,train:null,sup:{x:1,y:1,r:0,ang:0,pr:false,dx:0,dy:0,rz:0,kx:0,ky:0,kz:0},hinge:'both',dc:{flex:true,axial:true,shear:false}},
   next:{n:1,m:1,d:1,i:1},step:0}; }
 const MAT_TYPES={generic:['Generic Isotropic',1e8,.3,1e-5,0],steel:['Steel Isotropic',2.05e8,.3,1.2e-5,77],concrete:['Concrete Isotropic',2.5e7,.2,1e-5,25],aluminium:['Aluminium Isotropic',7e7,.33,2.3e-5,27]};
+/* Material presets from the literature (BFT; offered when a material is created). E, ν, α, γ as in the sources, strengths in kN/m²:
+   σY yield, σt and σc tensile and compressive strengths (steel and aluminium: σt = σc = σY, so Mohr-Coulomb reduces to Tresca).
+   Sources: ABNT NBR 8800 (MR250 = ASTM A36: fy 250, fu 400 MPa, E 200 GPa); ASTM A572 Gr. 50 (fy 345 MPa); Hibbeler, Mechanics of Materials,
+   average properties (6061-T6: E 68.9 GPa, ν 0.35, α 24e-6, σY 255 MPa; 2014-T6: E 73.1 GPa, σY 414 MPa; gray cast iron ASTM 20: E 67 GPa,
+   ν 0.24, α 12e-6, σu 179 MPa tension, 669 MPa compression); ABNT NBR 6118 (concrete: Ecs = αi·5600·√fck, αi = 0.8 + 0.2·fck/80, ν 0.2,
+   α 1e-5, fct,m = 0.3·fck^(2/3)). */
+const MAT_PRESETS=[
+  {k:'a36',type:'steel',name:'Steel ASTM A36 / MR250',E:2e8,nu:.3,alpha:1.2e-5,gamma:77,sy:250e3,st:250e3,sc:250e3,src:'NBR 8800: fy = 250 MPa, fu = 400 MPa, E = 200 GPa'},
+  {k:'a572',type:'steel',name:'Steel ASTM A572 Gr. 50',E:2e8,nu:.3,alpha:1.2e-5,gamma:77,sy:345e3,st:345e3,sc:345e3,src:'ASTM A572: fy = 345 MPa, fu = 450 MPa'},
+  {k:'al6061',type:'aluminium',name:'Aluminium 6061-T6',E:6.89e7,nu:.35,alpha:2.4e-5,gamma:26.5,sy:255e3,st:255e3,sc:255e3,src:'Hibbeler: E = 68.9 GPa, σY = 255 MPa'},
+  {k:'al2014',type:'aluminium',name:'Aluminium 2014-T6',E:7.31e7,nu:.35,alpha:2.3e-5,gamma:27.4,sy:414e3,st:414e3,sc:414e3,src:'Hibbeler: E = 73.1 GPa, σY = 414 MPa'},
+  {k:'c25',type:'concrete',name:'Concrete C25',E:(0.8+0.2*25/80)*5600*Math.sqrt(25)*1e3,nu:.2,alpha:1e-5,gamma:25,sy:25e3,st:0.3*25**(2/3)*1e3,sc:25e3,src:'NBR 6118: fck = 25 MPa, Ecs = 24.2 GPa, fct,m = 2.56 MPa (brittle)'},
+  {k:'c30',type:'concrete',name:'Concrete C30',E:(0.8+0.2*30/80)*5600*Math.sqrt(30)*1e3,nu:.2,alpha:1e-5,gamma:25,sy:30e3,st:0.3*30**(2/3)*1e3,sc:30e3,src:'NBR 6118: fck = 30 MPa, Ecs = 26.8 GPa, fct,m = 2.90 MPa (brittle)'},
+  {k:'ci20',type:'generic',name:'Gray cast iron ASTM 20',E:6.7e7,nu:.24,alpha:1.2e-5,gamma:70.6,sy:179e3,st:179e3,sc:669e3,src:'Hibbeler: E = 67 GPa, σu = 179 MPa (tension), 669 MPa (compression) (brittle)'}];
+/* strengths of a model material: those set in its panel (mat.fail), else the first preset of its type */
+function matStrength(mat){ if(!mat||!mat.type) return null; if(mat.fail) return {...mat.fail,src:mat.preset?`${mat.preset} (${(MAT_PRESETS.find(p=>p.name===mat.preset)||{}).src||'preset'})`:'values set in Material Parameters'}; const p=MAT_PRESETS.find(x=>x.type===mat.type&&x.type!=='generic'); return p?{sy:p.sy,st:p.st,sc:p.sc,src:`${p.name} (literature preset for ${MAT_TYPES[mat.type]?.[0]||mat.type}): ${p.src}`}:null; }
 /* Sections, as in Ftool 4.01 (checked against it in session 4). Each parameterized section is built from polygons in its normal orientation
    (y up from the bottom face), then mirrored/rotated by its orientation code, so A, ȳ, I, the width b(y) and the sketch all come from the same shape.
    p: parameter keys in panel order; lab: labels; ftl: order in the .ftl file; sk: proportions used only for the panel sketch. */

@@ -392,6 +392,22 @@ function newModel(){ return {v:2,units:defUnits('SI'),disp:defDisplay(),opt:{sup
   cur:{mat:null,sec:null,nodal:null,endm:null,unif:null,lin:null,therm:null,train:null,sup:{x:1,y:1,r:0,ang:0,pr:false,dx:0,dy:0,rz:0,kx:0,ky:0,kz:0},hinge:'both',dc:{flex:true,axial:true,shear:false}},
   next:{n:1,m:1,d:1,i:1},step:0}; }
 const MAT_TYPES={generic:['Generic Isotropic',1e8,.3,1e-5,0],steel:['Steel Isotropic',2.05e8,.3,1.2e-5,77],concrete:['Concrete Isotropic',2.5e7,.2,1e-5,25],aluminium:['Aluminium Isotropic',7e7,.33,2.3e-5,27]};
+/* Material presets from the literature (BFT; offered when a material is created). E, ν, α, γ as in the sources, strengths in kN/m²:
+   σY yield, σt and σc tensile and compressive strengths (steel and aluminium: σt = σc = σY, so Mohr-Coulomb reduces to Tresca).
+   Sources: ABNT NBR 8800 (MR250 = ASTM A36: fy 250, fu 400 MPa, E 200 GPa); ASTM A572 Gr. 50 (fy 345 MPa); Hibbeler, Mechanics of Materials,
+   average properties (6061-T6: E 68.9 GPa, ν 0.35, α 24e-6, σY 255 MPa; 2014-T6: E 73.1 GPa, σY 414 MPa; gray cast iron ASTM 20: E 67 GPa,
+   ν 0.24, α 12e-6, σu 179 MPa tension, 669 MPa compression); ABNT NBR 6118 (concrete: Ecs = αi·5600·√fck, αi = 0.8 + 0.2·fck/80, ν 0.2,
+   α 1e-5, fct,m = 0.3·fck^(2/3)). */
+const MAT_PRESETS=[
+  {k:'a36',type:'steel',name:'Steel ASTM A36 / MR250',E:2e8,nu:.3,alpha:1.2e-5,gamma:77,sy:250e3,st:250e3,sc:250e3,src:'NBR 8800: fy = 250 MPa, fu = 400 MPa, E = 200 GPa'},
+  {k:'a572',type:'steel',name:'Steel ASTM A572 Gr. 50',E:2e8,nu:.3,alpha:1.2e-5,gamma:77,sy:345e3,st:345e3,sc:345e3,src:'ASTM A572: fy = 345 MPa, fu = 450 MPa'},
+  {k:'al6061',type:'aluminium',name:'Aluminium 6061-T6',E:6.89e7,nu:.35,alpha:2.4e-5,gamma:26.5,sy:255e3,st:255e3,sc:255e3,src:'Hibbeler: E = 68.9 GPa, σY = 255 MPa'},
+  {k:'al2014',type:'aluminium',name:'Aluminium 2014-T6',E:7.31e7,nu:.35,alpha:2.3e-5,gamma:27.4,sy:414e3,st:414e3,sc:414e3,src:'Hibbeler: E = 73.1 GPa, σY = 414 MPa'},
+  {k:'c25',type:'concrete',name:'Concrete C25',E:(0.8+0.2*25/80)*5600*Math.sqrt(25)*1e3,nu:.2,alpha:1e-5,gamma:25,sy:25e3,st:0.3*25**(2/3)*1e3,sc:25e3,src:'NBR 6118: fck = 25 MPa, Ecs = 24.2 GPa, fct,m = 2.56 MPa (brittle)'},
+  {k:'c30',type:'concrete',name:'Concrete C30',E:(0.8+0.2*30/80)*5600*Math.sqrt(30)*1e3,nu:.2,alpha:1e-5,gamma:25,sy:30e3,st:0.3*30**(2/3)*1e3,sc:30e3,src:'NBR 6118: fck = 30 MPa, Ecs = 26.8 GPa, fct,m = 2.90 MPa (brittle)'},
+  {k:'ci20',type:'generic',name:'Gray cast iron ASTM 20',E:6.7e7,nu:.24,alpha:1.2e-5,gamma:70.6,sy:179e3,st:179e3,sc:669e3,src:'Hibbeler: E = 67 GPa, σu = 179 MPa (tension), 669 MPa (compression) (brittle)'}];
+/* strengths of a model material: those set in its panel (mat.fail), else the first preset of its type */
+function matStrength(mat){ if(!mat||!mat.type) return null; if(mat.fail) return {...mat.fail,src:mat.preset?`${mat.preset} (${(MAT_PRESETS.find(p=>p.name===mat.preset)||{}).src||'preset'})`:'values set in Material Parameters'}; const p=MAT_PRESETS.find(x=>x.type===mat.type&&x.type!=='generic'); return p?{sy:p.sy,st:p.st,sc:p.sc,src:`${p.name} (literature preset for ${MAT_TYPES[mat.type]?.[0]||mat.type}): ${p.src}`}:null; }
 /* Sections, as in Ftool 4.01 (checked against it in session 4). Each parameterized section is built from polygons in its normal orientation
    (y up from the bottom face), then mirrored/rotated by its orientation code, so A, ȳ, I, the width b(y) and the sketch all come from the same shape.
    p: parameter keys in panel order; lab: labels; ftl: order in the .ftl file; sk: proportions used only for the panel sketch. */
@@ -1877,7 +1893,7 @@ function secOrientRow(cur){ const ops=cur?orientOps(cur.type,cur.orient,cur):[nu
   return `<div class="row">${[['mirH','Mirror section horizontally'],['mirV','Mirror section vertically'],['rotL','Rotate section counterclockwise'],['rotR','Rotate section clockwise']].map(([ic,t],i)=>ib('sec-or:'+i,ic,t,ops[i]==null)).join('')}</div>`; }
 // As in Ftool: type a label, then press Enter or pick a type. Esc cancels.
 function createForm(k){ let sel='';
-  if(k==='mat') sel=`<label class="nl" for="newType">Material type:</label><select id="newType" size="4">${Object.entries(MAT_TYPES).map(([t,v])=>`<option value="${t}" ${t==='generic'?'selected':''}>${v[0]}</option>`).join('')}</select>`;
+  if(k==='mat') sel=`<label class="nl" for="newType">Material type:</label><select id="newType" size="4">${Object.entries(MAT_TYPES).map(([t,v])=>`<option value="${t}" ${t==='generic'?'selected':''}>${v[0]}</option>`).join('')}</select><label class="nl" for="newPreset" title="BFT: E, ν, α and strengths from the literature">Preset (literature):</label><select id="newPreset"><option value="">None (type defaults)</option>${MAT_PRESETS.map(p=>`<option value="${p.k}">${p.name}</option>`).join('')}</select>`;
   if(k==='sec'){ const cur=ui.newSecType||'integral';
     sel=`<div class="tree">${SEC_TREE.map(([g,items])=>`<details open><summary>${g}</summary>${items.map(([t,l])=>`<label class="ck${t?'':' na'}" ${t?'':'title="Not available yet"'}><input type="checkbox" data-st="${t||''}" ${t===cur?'checked':''} ${t?'':'disabled'}> ${l}</label>`).join('')}</details>`).join('')}</div>`; }
   return `<div class="newf"><label class="nl" for="newName">New Label:</label><input id="newName" autocomplete="off">${sel}</div><div class="btnrow" style="flex-direction:column;align-items:center;margin-top:14px"><button class="pb" data-act="new-ok">Done</button><button class="pb" data-act="cancel">Cancel</button></div>`; }
@@ -1885,7 +1901,8 @@ function createItem(P,type){ const inp=$('#newName'), name=inp?inp.value.trim():
   if(!name){ ui.msg=`Type a label for the new ${P==='sec'?'section':P==='mat'?'material':'load'}, then press Enter.`; renderTop(); if(inp) inp.focus(); return; }
   if(L_(P).some(x=>x.name===name)){ ui.msg='Use a label different from the existing ones.'; renderTop(); inp.focus(); return; }
   ui.msg=''; commit(()=>{ let o={name};
-    if(P==='mat'){ const t=MAT_TYPES[type]; o={...o,type,E:t[1],nu:t[2],alpha:t[3],gamma:t[4]}; }
+    if(P==='mat'){ const pr=MAT_PRESETS.find(p=>p.k===$('#newPreset')?.value); if(pr) o={...o,type:pr.type,E:pr.E,nu:pr.nu,alpha:pr.alpha,gamma:pr.gamma,fail:{sy:pr.sy,st:pr.st,sc:pr.sc},preset:pr.name};
+      else { const t=MAT_TYPES[type]; o={...o,type,E:t[1],nu:t[2],alpha:t[3],gamma:t[4]}; } }
     if(P==='sec') o={...o,type,orient:0,p:PROF_DEF[type]?{ty:0,di:0,ii:0,pref:type==='vallourec'}:Object.fromEntries((type==='integral'?['A','As','I','d','yb']:SEC_TYPES[type].p).map(k=>[k,0]))};   /* Ftool starts every field at 0 */
     if(P==='nodal') o={...o,fx:0,fy:0,mz:0}; if(P==='endm') o={...o,ma:0,mb:0}; if(P==='unif') o={...o,dir:'global',qx:0,qy:0};
     if(P==='lin') o={...o,dir:'global',pxi:0,pyi:0,pxj:0,pyj:0}; if(P==='therm') o={...o,tt:0,tb:0};
@@ -1945,7 +1962,8 @@ function panelBody(k){ let cur=item(k,M.cur[k]); if(!cur){ if(k==='mat'||k==='se
   return panelBody._fields(k,cur); }
 panelBody._fields=function(k,cur){
   switch(k){
-    case 'mat': return `<p class="sh">${MAT_TYPES[cur.type]?.[0]||''}</p>${fld('E','E','E',cur.E)}${fld('ν','nu','nu',cur.nu)}${fld('α','alpha','alpha',cur.alpha)}`;
+    case 'mat': { const st=matStrength(cur); return `<p class="sh">${MAT_TYPES[cur.type]?.[0]||''}</p>${fld('E','E','E',cur.E)}${fld('ν','nu','nu',cur.nu)}${fld('α','alpha','alpha',cur.alpha)}
+      <p class="sh" style="margin-top:10px" title="BFT: used by Tools > Failure Criteria">Strength</p>${fld('σY','fail.sy','stress',st?.sy)}${fld('σt','fail.st','stress',st?.st)}${fld('σc','fail.sc','stress',st?.sc)}${cur.type?`<p class="tnote" style="margin:2px 0 0;text-align:center">${st?esc(st.src):'Generic material: type the strengths.'}</p>`:''}`; }
     case 'sec': { if(PROF_DEF[cur.type]) return profPanel(cur); const P=secCalc(cur), T=SEC_TYPES[cur.type], ro=cur.type!=='integral';
       let h=`<p class="sh">${T.label}</p>${secSketch(cur)}`;
       if(cur.type==='girder'){ // Ftool lays the girder's eight sizes out in two columns, the unit at the end of each row
@@ -2085,7 +2103,7 @@ side.addEventListener('change',e=>{ const el=e.target, k=el.dataset.k; if(!k) re
   if(k.startsWith('prof.')){ profEdit(cur,k.slice(5),el); return; }
   if(k==='dir'){ commit(()=>{ cur.dir=el.value; }); return; }
   const v=pnum(el.value); if(v==null){ renderSide(); return; }
-  commit(()=>{ const val=fromD(el.dataset.cat,v); if(k.startsWith('p.')) cur.p[k.slice(2)]=val; else cur[k]=val; });
+  commit(()=>{ const val=fromD(el.dataset.cat,v); if(k.startsWith('p.')) cur.p[k.slice(2)]=val; else if(k.startsWith('fail.')){ const s0=matStrength(cur)||{}; cur.fail={sy:s0.sy??0,st:s0.st??0,sc:s0.sc??0,[k.slice(5)]:Math.abs(val)}; delete cur.preset; } else cur[k]=val; });
 });
 side.addEventListener('input',e=>{ if(e.target.id==='fbdX'&&ui.fbd){ ui.fbd.x=+e.target.value; const sc=side.scrollTop; renderSide(); side.scrollTop=sc; draw(); const el=$('#fbdX'); if(el) el.focus(); } });
 side.addEventListener('change',e=>{ if(e.target.id==='fbdO'){ ui.fbdO=e.target.value==='o'?'o':+e.target.value; renderSide(); draw(); } });
@@ -2557,32 +2575,18 @@ function toolTensor(){ const su=U('stress');
 
 /* ---- Failure criteria: von Mises, Tresca, Mohr-Coulomb and maximum normal stress for given principal stresses, the plane-stress
    envelopes in the σ1-σ2 plane, and a check of the analyzed model (largest von Mises stress σv = √(σ² + 3τ²) in each member). ---- */
-/* Strength presets from the literature (kN/m²): σY yield (ductile), σt, σc tensile and compressive strengths (brittle; for steel and
-   aluminium σt = σc = σY, so Mohr-Coulomb reduces to Tresca). Sources: Hibbeler, Mechanics of Materials (appendix of average properties);
-   ABNT NBR 8800 (MR250 = A36: fy 250 MPa, fu 400 MPa); NBR 6118 (concrete: fct,m = 0.3·fck^(2/3), compression fck). */
-const FAIL_PRESETS=[
-  {k:'a36',type:'steel',name:'Structural steel ASTM A36 / MR250',sy:250e3,st:250e3,sc:250e3,su:400e3,src:'NBR 8800, Hibbeler: fy = 250 MPa, fu = 400 MPa'},
-  {k:'a572',type:'steel',name:'Steel ASTM A572 Gr. 50',sy:345e3,st:345e3,sc:345e3,su:450e3,src:'ASTM A572: fy = 345 MPa, fu = 450 MPa'},
-  {k:'al6061',type:'aluminium',name:'Aluminium 6061-T6',sy:255e3,st:255e3,sc:255e3,su:290e3,src:'Hibbeler: σY = 255 MPa, σu = 290 MPa'},
-  {k:'al2014',type:'aluminium',name:'Aluminium 2014-T6',sy:414e3,st:414e3,sc:414e3,su:469e3,src:'Hibbeler: σY = 414 MPa, σu = 469 MPa'},
-  {k:'c25',type:'concrete',name:'Concrete C25',sy:25e3,st:0.3*25**(2/3)*1e3,sc:25e3,src:'NBR 6118: fck = 25 MPa, fct,m = 0.3·fck^(2/3) = 2.56 MPa (brittle: use Mohr-Coulomb)'},
-  {k:'c30',type:'concrete',name:'Concrete C30',sy:30e3,st:0.3*30**(2/3)*1e3,sc:30e3,src:'NBR 6118: fck = 30 MPa, fct,m = 2.90 MPa (brittle: use Mohr-Coulomb)'},
-  {k:'ci20',type:null,name:'Gray cast iron ASTM 20',sy:179e3,st:179e3,sc:669e3,src:'Hibbeler: σu = 179 MPa in tension, 669 MPa in compression (brittle)'}];
-/* strength of a model material: values edited for it in Failure Criteria (mat.fail), else the first preset of its type */
-function matStrength(mat){ if(!mat) return null; if(mat.fail) return {...mat.fail,src:'values set for this material'}; const p=FAIL_PRESETS.find(x=>x.type===mat.type); return p?{sy:p.sy,st:p.st,sc:p.sc,src:`${p.name} (literature preset for ${MAT_TYPES[mat.type]?.[0]||mat.type}): ${p.src}`}:null; }
 function toolFailure(){ const su=U('stress'), mats=L_('mat');
-  const pre=mats.find(m=>matStrength(m)), selOpts=`<option value="">Typed values</option>${mats.length?`<optgroup label="Model materials">${mats.map(m=>`<option value="m:${m.id}"${pre===m?' selected':''}>${esc(m.name)} (${MAT_TYPES[m.type]?.[0]||m.type})</option>`).join('')}</optgroup>`:''}<optgroup label="Literature">${FAIL_PRESETS.map(p=>`<option value="p:${p.k}">${p.name}</option>`).join('')}</optgroup>`;
+  const pre=mats.find(m=>matStrength(m)), selOpts=`<option value="">Typed values</option>${mats.map(m=>`<option value="m:${m.id}"${pre===m?' selected':''}>${esc(m.name)} (${MAT_TYPES[m.type]?.[0]||m.type})</option>`).join('')}`;
   const body=`<div class="tcols"><div class="tin"><label class="ck">Material <select id="fMat">${selOpts}</select></label><p class="tnote" id="fMatN" style="margin:2px 0 4px"></p><div class="tg3">${TL.inp('s1','σ1',fmtNum(toD('stress',150e3),'f',2),su,64)}${TL.inp('s2','σ2',fmtNum(toD('stress',-60e3),'f',2),su,64)}${TL.inp('s3','σ3','0',su,64)}</div>
     <div class="tg3">${TL.inp('sy','σY (yield)',fmtNum(toD('stress',250e3),'f',1),su,64)}${TL.inp('st','σt (brittle)',fmtNum(toD('stress',150e3),'f',1),su,64)}${TL.inp('sc','σc (brittle)',fmtNum(toD('stress',600e3),'f',1),su,64)}</div>
     <p class="tnote">Principal stresses in any order (they are sorted). Ductile materials: von Mises and Tresca with the yield stress σY. Brittle materials: Mohr-Coulomb and maximum normal stress with the tensile and compressive strengths σt, σc (magnitudes).</p><div id="fOut" class="tout"></div></div>
     <div><canvas id="fCv" style="width:360px;height:330px;display:block"></canvas><p class="tnote" style="text-align:center">Plane stress (σ3 = 0): von Mises ellipse (blue), Tresca hexagon (green), Mohr-Coulomb (orange).</p><canvas id="mcCv" style="width:360px;height:200px;display:block"></canvas><p class="tnote" style="text-align:center">Mohr-Coulomb on Mohr's plane: the envelope touches the uniaxial tension and compression circles (dashed); the stress circle σ3…σ1 must stay inside.</p></div></div>
     <h5 class="fbh">Check of the model (largest von Mises stress in each member)</h5><div id="fMod"></div>`;
   toolDlg('Failure Criteria',body,el=>{ const selM=()=>{ const v=el.querySelector('#fMat').value; return v.startsWith('m:')?mats.find(m=>String(m.id)===v.slice(2)):null; };
-    const fill=(write=true)=>{ const v=el.querySelector('#fMat').value, m=selM(), p=v.startsWith('p:')?FAIL_PRESETS.find(x=>x.k===v.slice(2)):null, s=m?matStrength(m):p, note=el.querySelector('#fMatN');
+    const fill=(write=true)=>{ const m=selM(), p=null, s=m?matStrength(m):null, note=el.querySelector('#fMatN');
       if(s&&write) for(const k of ['sy','st','sc']) el.querySelector(`[data-k="${k}"]`).value=fmtNum(toD('stress',s[k]),'f',2);
-      note.innerHTML=m?`${esc(m.name)}: E = ${fqu('E',m.E)}, ν = ${fmtNum(m.nu??0,'f',2)}, α = ${fmtNum(m.alpha??0,'e',2)} /°C (Material Parameters)${s?`; strengths: ${esc(s.src)}`:'; no strength preset for a generic material: type σY, σt, σc (they are kept for this material)'}.`:p?`${esc(p.name)}: ${esc(p.src)}.`:''; };
+      note.innerHTML=m?`${esc(m.name)}: E = ${fqu('E',m.E)}, ν = ${fmtNum(m.nu??0,'f',2)}, α = ${fmtNum(m.alpha??0,'e',2)} /°C (Material Parameters)${s?`; strengths: ${esc(s.src)}`:'; a generic material has no strengths: set σY, σt, σc in its Material Parameters panel or type them here'}.`:p?`${esc(p.name)}: ${esc(p.src)}.`:''; };
     el.querySelector('#fMat').addEventListener('change',()=>{ fill(); run(); });
-    el.addEventListener('input',e=>{ const m=selM(); if(m&&['sy','st','sc'].includes(e.target.dataset.k)){ m.fail={sy:Math.abs(fromD('stress',TL.read(el,'sy'))),st:Math.abs(fromD('stress',TL.read(el,'st'))),sc:Math.abs(fromD('stress',TL.read(el,'sc')))}; save(); fill(false); } });
     const run=()=>{ const g=k=>fromD('stress',TL.read(el,k)), ps=[g('s1'),g('s2'),g('s3')].sort((a,b)=>b-a), [s1,s2,s3]=ps, sY=Math.abs(g('sy')), st=Math.abs(g('st')), sc=Math.abs(g('sc')), F=TL.sig;
       const vm=Math.sqrt(((s1-s2)**2+(s2-s3)**2+(s3-s1)**2)/2), tr=s1-s3, nv=sY/vm, nt=sY/tr;
       const mc=s1>=0&&s3<=0?s1/st-s3/sc:s1>=0?s1/st:-s3/sc, nmc=1/mc, mn=Math.max(s1/st,-s3/sc), ok=n=>n>=1?'safe':'fails', fn=n=>isFinite(n)?fmtNum(n,'f',3):'∞';
@@ -2613,7 +2617,7 @@ function toolFailure(){ const su=U('stress'), mats=L_('mat');
         const ms=matStrength(r.mat); rows.push({r,...best,sYm:ms?ms.sy:sY,own:!!ms}); }
       rows.sort((a,b)=>b.v-a.v);
       mo.innerHTML=`<table class="mt fbt"><tr><th>Member</th><th>σv max (${su})</th><th>at x</th><th>fiber y</th><th>σ, τ there</th><th>material, σY</th><th>σv/σY</th></tr>${rows.map(o=>`<tr><td>${o.r.m.id}</td><td>${fq('stress',o.v)}</td><td>${fqu('len',o.x)}</td><td>${fqu('sec',o.y)}</td><td>${fq('stress',o.s||0)}, ${fq('stress',o.t||0)}</td><td>${esc(o.r.mat?.name||'')}, ${fq('stress',o.sYm)}${o.own?'':'*'}</td><td class="${o.v>o.sYm?'tT':''}">${fmtNum(o.v/o.sYm,'f',3)}</td></tr>`).join('')}</table>
-        <p class="tnote">σ = N/A − M·y/I and τ = V·Q/(I·b) at each fiber of each section (every ${'≈'}5 cm along the member); σv = √(σ² + 3τ²) is the von Mises stress of that plane-stress state. Ratio above 1 (red): yields. Each member uses the yield stress of its own material (the values set for it here, or the literature preset of its type); * the typed σY (generic material without values).</p>`; };
+        <p class="tnote">σ = N/A − M·y/I and τ = V·Q/(I·b) at each fiber of each section (every ${'≈'}5 cm along the member); σv = √(σ² + 3τ²) is the von Mises stress of that plane-stress state. Ratio above 1 (red): yields. Each member uses the yield stress of its own material (σY from its Material Parameters panel, or the literature preset of its type); * the typed σY (generic material without values).</p>`; };
     el.addEventListener('input',run); fill(); run(); }); }
 
 /* ---- Composite section (geometry of masses): parts with holes, centroid, Ix, Iy, Ixy by the parallel-axis theorem, principal axes ----
