@@ -1,4 +1,4 @@
-/* ================= Load cases and combinations (a FOpenTool improvement: these buttons are disabled in the free Ftool 4.01) =================
+/* ================= Load cases and combinations (a BTF improvement: these buttons are disabled in the free Ftool 4.01) =================
    The current load case lives in the model (node.load, member.ld), so every load panel edits it; the other cases are kept as snapshots in
    M.lcases[k].snap and swapped in by lcSwitch(). A combination is Σ f_k·(case k): every result is linear in the loads, so its displacements,
    reactions, member end forces and member loads are the sums of the cases', and memberFns() rebuilds the member functions from them.

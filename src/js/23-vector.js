@@ -55,7 +55,7 @@ async function saveFile(name,data,mime){ const dl=window.claude&&window.claude.u
   if(dl){ try{ await dl.save({filename:name,data}); return 'Saved.'; } catch(e){ if(e&&e.code==='declined') return ''; try{ await dl.save({filename:name+'.txt',data}); return `Saved as ${name}.txt; rename it to ${name}.`; } catch(e2){ return e2&&e2.code==='declined'?'':'This page cannot save files here. Use Copy and save the text yourself.'; } } }
   try{ const u=URL.createObjectURL(new Blob([data],{type:mime||'application/octet-stream'})), el=document.createElement('a'); el.href=u; el.download=name; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); return 'Saved.'; }
   catch(e){ return 'This page cannot download files here. Use Copy and save the text yourself.'; } }
-/* PostScript, EPS and PDF writers (FOpenTool's own, no library): the recorded screen drawing, 1 px = 0.75 pt, Helvetica text in Latin-1.
+/* PostScript, EPS and PDF writers (BTF's own, no library): the recorded screen drawing, 1 px = 0.75 pt, Helvetica text in Latin-1.
    Transparency is flattened against white. Characters outside Latin-1 are spelled with the nearest ASCII (− → -, σ → s, ⁴ → 4). */
 const VEC_CH={'−':'-','–':'-','—':'-','⁰':'0','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','₀':'0','₁':'1','₂':'2','₃':'3','σ':'s','τ':'t','ε':'e','θ':'th','ν':'nu','α':'a','δ':'d','Δ':'D','λ':'l','π':'pi','φ':'phi','γ':'g','Σ':'S','≤':'<=','≥':'>=','→':'->','′':"'",'″':'"','⟨':'<','⟩':'>','✓':'v'};
 const vecLatin=t=>[...String(t)].map(c=>c.charCodeAt(0)<256?c:VEC_CH[c]??'?').join('');
@@ -67,7 +67,7 @@ const HELV=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,
 const helvW=(t,size,bold)=>[...vecLatin(t)].reduce((s,c)=>{ const k=c.charCodeAt(0); return s+(k>=32&&k<=126?HELV[k-32]:556); },0)/1000*size*(bold?1.06:1);
 const VEC_BL={middle:.35,top:.8,hanging:.8,bottom:-.2,alphabetic:0,ideographic:-.2};   /* downward shift of the baseline, in font sizes */
 function toPS(v,eps){ const k=.75, Wp=Math.ceil(W*k), Hp=Math.ceil(H*k), n=x=>(Math.round(x*100)/100).toString(), o=[];
-  o.push(eps?'%!PS-Adobe-3.0 EPSF-3.0':'%!PS-Adobe-3.0',`%%BoundingBox: 0 0 ${Wp} ${Hp}`,'%%Creator: FOpenTool','%%Pages: 1','%%EndComments',
+  o.push(eps?'%!PS-Adobe-3.0 EPSF-3.0':'%!PS-Adobe-3.0',`%%BoundingBox: 0 0 ${Wp} ${Hp}`,'%%Creator: BTF','%%Pages: 1','%%EndComments',
     '/rf { findfont dup length dict begin { 1 index /FID ne { def } { pop pop } ifelse } forall /Encoding ISOLatin1Encoding def currentdict end definefont pop } bind def',
     '/HL /Helvetica rf /HB /Helvetica-Bold rf',eps?'':`<< /PageSize [${Wp} ${Hp}] >> setpagedevice`,'%%Page: 1 1','gsave',`0 ${Hp} translate ${k} ${-k} scale`,'1 setlinejoin 1 setlinecap');
   for(const it of v.items){ const [r,g,b]=vecRGB(it.c,it.a??1);
@@ -87,7 +87,7 @@ function toPDF(v){ const k=.75, Wp=Math.ceil(W*k), Hp=Math.ceil(H*k), n=x=>(Math
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
   let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const off=[]; objs.forEach((ob,i)=>{ off.push(out.length); out+=`${i+1} 0 obj\n${ob}\nendobj\n`; });
-  const xr=out.length; out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info << /Creator (FOpenTool) >> >>\nstartxref\n${xr}\n%%EOF\n`; return out; }
+  const xr=out.length; out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info << /Creator (BTF) >> >>\nstartxref\n${xr}\n%%EOF\n`; return out; }
 function exportVector(fmt){ if(!W) return; const v=vecRecord(), text=fmt==='svg'?toSVG(v):fmt==='dxf'?toDXF(v):fmt==='pdf'?toPDF(v):toPS(v,fmt==='eps'), ext='.'+fmt;
   const NAME={svg:'SVG',dxf:'DXF',pdf:'PDF',eps:'Encapsulated PostScript',ps:'PostScript'}, MIME={svg:'image/svg+xml',dxf:'application/dxf',pdf:'application/pdf',eps:'application/postscript',ps:'application/postscript'};
   const NOTE={svg:'The visible drawing, as on the screen (vector lines and text).',dxf:'The visible drawing in model coordinates (metres): lines, filled arrowheads and text, in layers LINES, FILL and TEXT.',pdf:'The visible drawing as a one-page vector PDF (1 screen pixel = 0.75 pt, Helvetica text).',eps:'The visible drawing as Encapsulated PostScript (vector, Helvetica text), for placing in documents.',ps:'The visible drawing as a one-page PostScript file (vector, Helvetica text).'};

@@ -25,7 +25,7 @@ const UC={
   stress:['Stress',{MPa:1000,'kN/m²':1,'kN/cm²':1e4,GPa:1e6},'MPa',['f',2]],
   nu:['Poisson ratio',{'':1},'',['f',2]],
 };
-// Groups of the Units dialog, in Ftool's order. Stress is FOpenTool's own (section stresses).
+// Groups of the Units dialog, in Ftool's order. Stress is BTF's own (section stresses).
 const UC_GROUPS=[['len','disp','rot'],['sec','area','inertia'],['force','moment','dist','temp'],['E','gamma','alpha'],['spring','rspring'],['ilF','ilM'],['stress']];
 const UNAME={m:'meter [ m ]',cm:'centimeter [ cm ]',mm:'millimeter [ mm ]',rad:'radian [ rad ]',deg:'degree [ deg ]',kN:'kilo-Newton [ kN ]',N:'Newton [ N ]',tf:'ton (weight) [ tf ]','°C':'centigrade [ °C ]',
   'kN/m²':'kilo-Pascal [ kN/m² ]',Pa:'Pascal [ Pa (N/m²) ]',GPa:'giga-Pascal [ GPa (kN/mm²) ]',MPa:'mega-Pascal [ MPa (N/mm²) ]','m⁴':'[ m^4 ]','cm⁴':'[ cm^4 ]','mm⁴':'[ mm^4 ]','/°C':'[ 1/°C ]','':'[  ]'};

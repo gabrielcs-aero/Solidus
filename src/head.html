@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FOpenTool</title>
+<title>BTF</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: a classic Windows engineering window. Menu bar, three control rulers, edit toolbar on the left, drawing canvas, attribute panel on the right, coordinate bar at the bottom. Single light look on purpose (the Display menu switches the canvas background). */
@@ -164,7 +164,7 @@ button,input,select{font:inherit;color:inherit}
     <button data-menu="file" aria-haspopup="true" aria-expanded="false">File</button>
     <button data-menu="options" aria-haspopup="true" aria-expanded="false">Options</button>
     <button data-menu="display" aria-haspopup="true" aria-expanded="false">Display</button>
-    <button data-menu="tools" aria-haspopup="true" aria-expanded="false" title="Mechanics of Solids tools (FOpenTool)">Tools</button>
+    <button data-menu="tools" aria-haspopup="true" aria-expanded="false" title="Mechanics of Solids tools (BTF)">Tools</button>
   </div>
   <div class="tb">
     <button class="ib" id="bNew" title="New"></button>
@@ -193,8 +193,8 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" data-panel="lin" title="Linear Loading"></button>
     <button class="ib" data-panel="therm" title="Thermal Loading"></button>
     <span class="sep"></span>
-    <button class="tl act" id="bLCase" title="Load Cases (FOpenTool: not in the free Ftool 4.01)">Load<br>Case</button>
-    <button class="tl act" id="bLCmb" title="Load Combinations (FOpenTool: not in the free Ftool 4.01)">Load<br>Cmb</button>
+    <button class="tl act" id="bLCase" title="Load Cases (BTF: not in the free Ftool 4.01)">Load<br>Case</button>
+    <button class="tl act" id="bLCmb" title="Load Combinations (BTF: not in the free Ftool 4.01)">Load<br>Cmb</button>
     <button class="tl act" id="bTrain" title="Load Train">Load<br>Train</button>
     <span id="modeBox" style="display:flex;align-items:center;gap:4px"></span>
     <span class="spacer"></span>
@@ -209,7 +209,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" data-q="M" title="Bending Moment"></button>
     <button class="ib" data-q="D" title="Deformed Configuration"></button>
     <select id="defComp" title="Deformed configuration component shown with values" aria-label="Deformed component" style="width:44px;height:22px;border:1px solid var(--chrome-line);background:#fff"><option value="none" title="No values">—</option><option value="Dx" title="Horizontal displacement values">DX</option><option value="Dy" title="Vertical displacement values">DY</option><option value="Du" title="Axial displacement values">DU</option><option value="Dv" title="Transversal displacement values">DV</option><option value="Rz" title="Rotation values">RZ</option></select>
-    <button class="ib" id="bAnim" title="Animate the deformed configuration (FOpenTool)"></button>
+    <button class="ib" id="bAnim" title="Animate the deformed configuration (BTF)"></button>
     <button class="ib" data-q="S" title="Section Stresses (normal and shear stresses in a cross-section)"></button>
     <button class="ib" data-q="F" title="Free-Body Diagram (external forces, reactions and equilibrium equations)"></button>
     <button class="ib" id="bIlPick" title="Select a section for the influence line" hidden></button>
