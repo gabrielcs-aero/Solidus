@@ -1,4 +1,4 @@
-# BFT (BetterFTool; formerly FOpenTool)
+# Solidus (formerly FOpenTool)
 
 Open-source, single-file (`index.html`) browser clone of Ftool 4.01 (2D frame analysis, PUC-Rio), growing into a Mechanics of Solids 1 and 2 tool for UnB.
 

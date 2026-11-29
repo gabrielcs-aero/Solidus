@@ -1,6 +1,6 @@
 # Roadmap
 
-BFT grows in three stages. First it matches Ftool. Then it covers the content of Mechanics of Solids 1 and 2 as taught at UnB (Faculdade UnB Gama), so the same model that gives the diagrams also gives the equilibrium, stresses, deformations and checks taught in those courses.
+Solidus grows in three stages. First it matches Ftool. Then it covers the content of Mechanics of Solids 1 and 2 as taught at UnB (Faculdade UnB Gama), so the same model that gives the diagrams also gives the equilibrium, stresses, deformations and checks taught in those courses.
 
 Every new result should be traceable: show the formula used and the values that went into it, so the tool can be used to check homework, not only to get a number.
 

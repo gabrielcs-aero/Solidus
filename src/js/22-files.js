@@ -4,16 +4,16 @@ function closeDlg(){ $('#ov').hidden=true; }
 $('#ov').addEventListener('click',e=>{ if(e.target===$('#ov')||e.target.closest('[data-close]')) closeDlg(); });
 // Credits, laid out like Ftool's: name, version, credits, link, date, disclaimer; Close and a language button.
 const ABOUT_TXT={en:{lang:'Portuguese',sub:'Open-source, browser-based edition',cred:'An independent, open-source program that follows the interface and workflow of Ftool (PUC-Rio), extended with Mechanics of Solids content for UnB (FGA0154, FGA0179).\n\nDeveloped by: gabrielcs-aero, with Claude (Anthropic)\n\nMIT License. Runs offline in any modern browser, with nothing to install.',
-  disc:'Disclaimer: BFT is not affiliated with or endorsed by Ftool, Tecgraf/PUC-Rio or Marlin. Neither the authors nor any related institution are responsible for any use or misuse of the program and its results. The user is responsible for all conclusions made while using the program. There is no warranty and no guarantee.'},
+  disc:'Disclaimer: Solidus is not affiliated with or endorsed by Ftool, Tecgraf/PUC-Rio or Marlin. Neither the authors nor any related institution are responsible for any use or misuse of the program and its results. The user is responsible for all conclusions made while using the program. There is no warranty and no guarantee.'},
  pt:{lang:'English',sub:'Edição de código aberto, no navegador',cred:'Um programa independente e de código aberto que segue a interface e o fluxo de trabalho do Ftool (PUC-Rio), ampliado com o conteúdo de Mecânica dos Sólidos da UnB (FGA0154, FGA0179).\n\nDesenvolvido por: gabrielcs-aero, com Claude (Anthropic)\n\nLicença MIT. Funciona offline em qualquer navegador moderno, sem instalar nada.',
-  disc:'Aviso: o BFT não tem vínculo com o Ftool, o Tecgraf/PUC-Rio ou a Marlin, nem é endossado por eles. Nem os autores nem qualquer instituição relacionada são responsáveis por qualquer uso ou mau uso do programa e de seus resultados. O usuário é responsável por todas as conclusões tiradas com o programa. Não há garantia de nenhum tipo.'}};
+  disc:'Aviso: o Solidus não tem vínculo com o Ftool, o Tecgraf/PUC-Rio ou a Marlin, nem é endossado por eles. Nem os autores nem qualquer instituição relacionada são responsáveis por qualquer uso ou mau uso do programa e de seus resultados. O usuário é responsável por todas as conclusões tiradas com o programa. Não há garantia de nenhum tipo.'}};
 const APP_VERSION='0.3', APP_DATE='November 2026';
-function dlgAbout(){ let lg='en'; const body=()=>{ const t=ABOUT_TXT[lg]; return `<p class="ctr" style="font-size:15px;font-weight:700">BFT (BetterFTool) - Two-Dimensional Frame Analysis Tool</p><p class="ctr">Version ${APP_VERSION}<br>${t.sub}</p>
+function dlgAbout(){ let lg='en'; const body=()=>{ const t=ABOUT_TXT[lg]; return `<p class="ctr" style="font-size:15px;font-weight:700">Solidus - Two-Dimensional Frame Analysis Tool</p><p class="ctr">Version ${APP_VERSION}<br>${t.sub}</p>
    <p class="ctr" style="white-space:pre-line;max-width:470px">${t.cred}</p><p class="ctr" style="color:var(--muted)">${APP_DATE}</p><p style="margin:0;max-width:520px;font-size:11.5px">${t.disc}</p>
    <div class="btnrow" style="gap:120px"><button class="pb def" data-close>Close</button><button class="pb" id="abLang">${t.lang}</button></div>`; };
   const mount=b=>{ b.querySelector('#abLang').onclick=()=>{ lg=lg==='en'?'pt':'en'; b.innerHTML=body(); mount(b); }; };
   dlg('Credits',body(),mount); }
-// Ftool shows a plain message with the two counts; the determinacy line is BFT's addition.
+// Ftool shows a plain message with the two counts; the determinacy line is Solidus's addition.
 function dlgTotals(){ const c=M.members.length?classify(M,analyze(M)):null;
   dlg('Message',`<p style="margin:0">Number of Nodes: ${M.nodes.length}<br>Number of Members: ${M.members.length}</p>
   ${c?`<p style="margin:0;color:var(--muted);max-width:360px">${c.cls}: ${c.formula}</p>`:''}<div class="btnrow"><button class="pb def" data-close>OK</button></div>`); }
@@ -60,7 +60,7 @@ function dlgUnits(){ const fmtOpts=k=>FMTS.map(([f,d],i)=>`<option value="${i}" 
     b.querySelector('[data-uk="len"]').onchange=e=>{ b.querySelector('[data-uk="ilM"]').value=e.target.value; };
     b.querySelector('#uOk').onclick=()=>{ b.querySelectorAll('[data-uk]').forEach(s=>{ const k=s.dataset.uk, [f,d]=FMTS[+b.querySelector(`[data-uf="${k}"]`).value]||['f',2]; M.units[k]={u:s.value,f,d}; }); ui.scaleVal={}; save(); closeDlg(); renderAll(); }; }); }
 function fileNew(){ pushUndo(); const keep={units:M.units,disp:M.disp,opt:M.opt,grid:M.grid}; M=newModel(); Object.assign(M,JSON.parse(JSON.stringify(keep))); exitResults(); clearSel(); ui.panel='mat'; ui.tool='select'; changed(); fit(); ui.msg='New model. Undo restores the previous one.'; renderTop(); }
-function fileOpen(){ dlg('Open',`<p style="margin:0">Open an Ftool model (.ftl) or a BFT model (.json), or paste its text below.</p><textarea id="opTxt" spellcheck="false" aria-label="Model text"></textarea>
+function fileOpen(){ dlg('Open',`<p style="margin:0">Open an Ftool model (.ftl) or a Solidus model (.json), or paste its text below.</p><textarea id="opTxt" spellcheck="false" aria-label="Model text"></textarea>
   <div class="btnrow"><button class="pb" id="opFile">Choose file...</button><button class="pb def" id="opLoad">Open</button><button class="pb" data-close>Cancel</button></div><p id="opMsg" style="margin:0;color:var(--msg)"></p>`,b=>{ b.querySelector('#opFile').onclick=()=>$('#fOpen').click(); b.querySelector('#opLoad').onclick=()=>loadText(b.querySelector('#opTxt').value); }); }
 $('#fOpen').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const mode=e.target.dataset.mode; e.target.dataset.mode=''; const r=new FileReader(); r.onload=()=>mode==='import'?importProps(r.result):loadText(r.result); r.readAsText(f,'latin1'); e.target.value=''; };
 /* Ftool .ftl reader (format version 401, decoded from real files). Lists, sections, materials, dimension lines,
@@ -93,7 +93,7 @@ function parseFtl(txt){
   const tk=s=>{ const out=[], re=/'([^']*)'|(\S+)/g; let m; while((m=re.exec(s||''))) out.push(m[1]!=null?{q:m[1]}:m[2]); return out; };
   const nums=s=>tk(s).filter(t=>typeof t==='string').map(Number), name=s=>(tk(s).find(t=>typeof t!=='string')||{q:'?'}).q, int=()=>parseInt(L[i++],10);
   if(!/^\s*\d+\s+\d+/.test(L[0])) throw new Error('not ftl');
-  if(!/^\s*401\b/.test(L[0])) warn.push(`This file uses format ${L[0].trim().split(/\s+/)[0]}; BFT was built for format 401 (Ftool 4.x).`);
+  if(!/^\s*401\b/.test(L[0])) warn.push(`This file uses format ${L[0].trim().split(/\s+/)[0]}; Solidus was built for format 401 (Ftool 4.x).`);
   const Md=newModel(); Md.units=defUnits('SI');
   const g=nums(L[6]); if(g[0]>0&&g[1]>0){ Md.grid.dx=g[0]; Md.grid.dy=g[1]; }
   Md.ftl9=(L[8]||'0 0').trim();   /* line 9: '0 0' in files without load trains, '1 0' seen with them (meaning unknown, kept as read) */
@@ -114,7 +114,7 @@ function parseFtl(txt){
   const nMat=int(); for(let c=0;c<nMat;c++){ const h=tk(L[i++]), v=nums(L[i++]); Md.lists.mat.push({id:'i'+(Md.next.i++),name:h[0].q,type:FTL_MAT[+h[1]]||'generic',E:v[0],nu:v[1],gamma:v[2],alpha:v[3]}); }
   /* Section: 'name' type orientation / parameters in Ftool's order (SEC_TYPES[t].ftl or .p). Integral: A As I (unknown, kept) d ȳ. */
   const nSec=int(); for(let c=0;c<nSec;c++){ const h=tk(L[i++]), v=nums(L[i++]), nm=h[0].q; let t=FTL_SEC[+h[1]], p;
-    if(!t){ warn.push(`Section "${nm}" uses a type BFT cannot read yet; it was replaced by a rectangle.`); t='rect'; p={d:.1,b:.1}; }
+    if(!t){ warn.push(`Section "${nm}" uses a type Solidus cannot read yet; it was replaced by a rectangle.`); t='rect'; p={d:.1,b:.1}; }
     else if(t==='integral') p={A:v[0]||0,As:v[1]||0,I:v[2]||0,x4:v[3]||0,d:v[4]||0,yb:v[5]||0};
     else if(PROF_DEF[t]) p=profFromFtl(t,v);
     else p=Object.fromEntries((SEC_TYPES[t].ftl||SEC_TYPES[t].p).map((k,j)=>[k,v[j]||0]));
@@ -248,17 +248,17 @@ function importProps(t){ try{ const {model}=readModel(t); let n=0; pushUndo();
   catch(e){ const m=$('#imMsg'); if(m) m.textContent='That file could not be read.'; } }
 function loadText(t){ try{ if(/^\s*\d+\s+\d+\s*\r?\n/.test(t)){ const {model,warn}=parseFtl(t); pushUndo(); M=model; exitResults(); clearSel(); ui.tool='select'; closeDlg(); changed(); fit(); ui.msg=warn.length?warn.join(' '):'Ftool file opened.'; renderTop(); return; }
   const o=JSON.parse(t); if(!o||o.v!==2||!Array.isArray(o.nodes)||!Array.isArray(o.members)||!o.lists) throw 0; pushUndo(); M=migrate(o); exitResults(); clearSel(); ui.tool='select'; closeDlg(); changed(); fit(); }
-  catch(e){ const m=$('#opMsg'); if(m) m.textContent='That is not a BFT model file.'; } }
-// Save: Ftool's .ftl (default, opens in Ftool 4.x) or BFT's .json (keeps everything, including BFT-only settings).
+  catch(e){ const m=$('#opMsg'); if(m) m.textContent='That is not a Solidus model file.'; } }
+// Save: Ftool's .ftl (default, opens in Ftool 4.x) or Solidus's .json (keeps everything, including Solidus-only settings).
 // Downloads are blocked inside some embedded pages, so the text is also shown for copying.
 let fileName='model';
 function fileSave(){ let fmt='ftl'; const text=()=>fmt==='ftl'?writeFtl(M):JSON.stringify(M);
-  dlg('Save',`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label class="ck"><input type="radio" name="svf" value="ftl" checked> Ftool model (.ftl)</label><label class="ck"><input type="radio" name="svf" value="json"> BFT model (.json)</label></div>
+  dlg('Save',`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label class="ck"><input type="radio" name="svf" value="ftl" checked> Ftool model (.ftl)</label><label class="ck"><input type="radio" name="svf" value="json"> Solidus model (.json)</label></div>
    <label style="display:flex;gap:6px;align-items:center">File name: <input id="svName" value="${esc(fileName)}" style="flex:1;height:22px;border:1px solid var(--chrome-line);padding:0 4px"><span id="svExt">.ftl</span></label>
    <p id="svNote" style="margin:0;max-width:480px;color:var(--muted)"></p><textarea readonly id="svTxt" aria-label="Model text"></textarea>
    <div class="btnrow"><button class="pb def" id="svDown">Download</button><button class="pb" id="svCopy">Copy</button><button class="pb" data-close>Close</button></div>`,b=>{
     const ta=b.querySelector('#svTxt'), upd=()=>{ ta.value=text(); b.querySelector('#svExt').textContent='.'+fmt;
-      b.querySelector('#svNote').textContent=fmt==='ftl'?'Ftool 4.x opens this file. BFT-only settings (truss mode, stress units, step mode) are not part of the .ftl format.':'Keeps everything, including BFT-only settings. Open it later with File > Open.'; };
+      b.querySelector('#svNote').textContent=fmt==='ftl'?'Ftool 4.x opens this file. Solidus-only settings (truss mode, stress units, step mode) are not part of the .ftl format.':'Keeps everything, including Solidus-only settings. Open it later with File > Open.'; };
     b.querySelectorAll('[name=svf]').forEach(r=>r.onchange=()=>{ fmt=r.value; upd(); }); upd();
     b.querySelector('#svCopy').onclick=e=>copyText(ta.value,e.target,ta);
     b.querySelector('#svDown').onclick=async()=>{ fileName=(b.querySelector('#svName').value.trim()||'model').replace(/\.(ftl|json)$/i,''); const t=ta.value;

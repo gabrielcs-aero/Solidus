@@ -18,7 +18,7 @@ function secOrientRow(cur){ const ops=cur?orientOps(cur.type,cur.orient,cur):[nu
   return `<div class="row">${[['mirH','Mirror section horizontally'],['mirV','Mirror section vertically'],['rotL','Rotate section counterclockwise'],['rotR','Rotate section clockwise']].map(([ic,t],i)=>ib('sec-or:'+i,ic,t,ops[i]==null)).join('')}</div>`; }
 // As in Ftool: type a label, then press Enter or pick a type. Esc cancels.
 function createForm(k){ let sel='';
-  if(k==='mat') sel=`<label class="nl" for="newType">Material type:</label><select id="newType" size="4">${Object.entries(MAT_TYPES).map(([t,v])=>`<option value="${t}" ${t==='generic'?'selected':''}>${v[0]}</option>`).join('')}</select><label class="nl" for="newPreset" title="BFT: E, ν, α and strengths from the literature">Preset (literature):</label><select id="newPreset"><option value="">None (type defaults)</option>${MAT_PRESETS.map(p=>`<option value="${p.k}">${p.name}</option>`).join('')}</select>`;
+  if(k==='mat') sel=`<label class="nl" for="newType">Material type:</label><select id="newType" size="4">${Object.entries(MAT_TYPES).map(([t,v])=>`<option value="${t}" ${t==='generic'?'selected':''}>${v[0]}</option>`).join('')}</select><label class="nl" for="newPreset" title="Solidus: E, ν, α and strengths from the literature">Preset (literature):</label><select id="newPreset"><option value="">None (type defaults)</option>${MAT_PRESETS.map(p=>`<option value="${p.k}">${p.name}</option>`).join('')}</select>`;
   if(k==='sec'){ const cur=ui.newSecType||'integral';
     sel=`<div class="tree">${SEC_TREE.map(([g,items])=>`<details open><summary>${g}</summary>${items.map(([t,l])=>`<label class="ck${t?'':' na'}" ${t?'':'title="Not available yet"'}><input type="checkbox" data-st="${t||''}" ${t===cur?'checked':''} ${t?'':'disabled'}> ${l}</label>`).join('')}</details>`).join('')}</div>`; }
   return `<div class="newf"><label class="nl" for="newName">New Label:</label><input id="newName" autocomplete="off">${sel}</div><div class="btnrow" style="flex-direction:column;align-items:center;margin-top:14px"><button class="pb" data-act="new-ok">Done</button><button class="pb" data-act="cancel">Cancel</button></div>`; }
@@ -88,7 +88,7 @@ function panelBody(k){ let cur=item(k,M.cur[k]); if(!cur){ if(k==='mat'||k==='se
 panelBody._fields=function(k,cur){
   switch(k){
     case 'mat': { const st=matStrength(cur); return `<p class="sh">${MAT_TYPES[cur.type]?.[0]||''}</p>${fld('E','E','E',cur.E)}${fld('ν','nu','nu',cur.nu)}${fld('α','alpha','alpha',cur.alpha)}
-      <p class="sh" style="margin-top:10px" title="BFT: used by Tools > Failure Criteria">Strength</p>${fld('σY','fail.sy','stress',st?.sy)}${fld('σt','fail.st','stress',st?.st)}${fld('σc','fail.sc','stress',st?.sc)}${cur.type?`<p class="tnote" style="margin:2px 0 0;text-align:center">${st?esc(st.src):'Generic material: type the strengths.'}</p>`:''}`; }
+      <p class="sh" style="margin-top:10px" title="Solidus: used by Tools > Failure Criteria">Strength</p>${fld('σY','fail.sy','stress',st?.sy)}${fld('σt','fail.st','stress',st?.st)}${fld('σc','fail.sc','stress',st?.sc)}${cur.type?`<p class="tnote" style="margin:2px 0 0;text-align:center">${st?esc(st.src):'Generic material: type the strengths.'}</p>`:''}`; }
     case 'sec': { if(PROF_DEF[cur.type]) return profPanel(cur); const P=secCalc(cur), T=SEC_TYPES[cur.type], ro=cur.type!=='integral';
       let h=`<p class="sh">${T.label}</p>${secSketch(cur)}`;
       if(cur.type==='girder'){ // Ftool lays the girder's eight sizes out in two columns, the unit at the end of each row

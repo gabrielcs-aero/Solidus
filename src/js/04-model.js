@@ -6,7 +6,7 @@ function newModel(){ return {v:2,units:defUnits('SI'),disp:defDisplay(),opt:{sup
   cur:{mat:null,sec:null,nodal:null,endm:null,unif:null,lin:null,therm:null,train:null,sup:{x:1,y:1,r:0,ang:0,pr:false,dx:0,dy:0,rz:0,kx:0,ky:0,kz:0},hinge:'both',dc:{flex:true,axial:true,shear:false}},
   next:{n:1,m:1,d:1,i:1},step:0}; }
 const MAT_TYPES={generic:['Generic Isotropic',1e8,.3,1e-5,0],steel:['Steel Isotropic',2.05e8,.3,1.2e-5,77],concrete:['Concrete Isotropic',2.5e7,.2,1e-5,25],aluminium:['Aluminium Isotropic',7e7,.33,2.3e-5,27]};
-/* Material presets from the literature (BFT; offered when a material is created). E, ν, α, γ as in the sources, strengths in kN/m²:
+/* Material presets from the literature (Solidus; offered when a material is created). E, ν, α, γ as in the sources, strengths in kN/m²:
    σY yield, σt and σc tensile and compressive strengths (steel and aluminium: σt = σc = σY, so Mohr-Coulomb reduces to Tresca).
    Sources: ABNT NBR 8800 (MR250 = ASTM A36: fy 250, fu 400 MPa, E 200 GPa); ASTM A572 Gr. 50 (fy 345 MPa); Hibbeler, Mechanics of Materials,
    average properties (6061-T6: E 68.9 GPa, ν 0.35, α 24e-6, σY 255 MPa; 2014-T6: E 73.1 GPa, σY 414 MPa; gray cast iron ASTM 20: E 67 GPa,
