@@ -7,7 +7,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
   if(name==='file') return [['About FOpenTool','about'],['Upgrade...',null,'',true],['Sign Convention','sign'],'-',
     ['New...','new','Ctrl+N'],['Open...','open','Ctrl+O'],['Save','save','Ctrl+S'],['Save as...','save'],'-',['Import Properties...','import'],'-',
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
-    ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>l==='DXF...'?[l,'vexp:dxf']:l==='SVG...'?[l,'vexp:svg']:[l,null,'',true])]],
+    ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>{ const f={'DXF...':'dxf','SVG...':'svg','PDF...':'pdf','Encapsulated PostScript...':'eps','PostScript...':'ps'}[l]; return f?[l,'vexp:'+f]:[l,null,'',true]; })]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
   if(name==='tools'){ const sub=(l,k)=>[l,null,'',false,null,k]; return [
     sub('Stress and Strain',[["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail']]),

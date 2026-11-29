@@ -2380,7 +2380,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
   if(name==='file') return [['About FOpenTool','about'],['Upgrade...',null,'',true],['Sign Convention','sign'],'-',
     ['New...','new','Ctrl+N'],['Open...','open','Ctrl+O'],['Save','save','Ctrl+S'],['Save as...','save'],'-',['Import Properties...','import'],'-',
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
-    ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>l==='DXF...'?[l,'vexp:dxf']:l==='SVG...'?[l,'vexp:svg']:[l,null,'',true])]],
+    ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>{ const f={'DXF...':'dxf','SVG...':'svg','PDF...':'pdf','Encapsulated PostScript...':'eps','PostScript...':'ps'}[l]; return f?[l,'vexp:'+f]:[l,null,'',true]; })]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
   if(name==='tools'){ const sub=(l,k)=>[l,null,'',false,null,k]; return [
     sub('Stress and Strain',[["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail']]),
@@ -3715,13 +3715,48 @@ async function saveFile(name,data,mime){ const dl=window.claude&&window.claude.u
   if(dl){ try{ await dl.save({filename:name,data}); return 'Saved.'; } catch(e){ if(e&&e.code==='declined') return ''; try{ await dl.save({filename:name+'.txt',data}); return `Saved as ${name}.txt; rename it to ${name}.`; } catch(e2){ return e2&&e2.code==='declined'?'':'This page cannot save files here. Use Copy and save the text yourself.'; } } }
   try{ const u=URL.createObjectURL(new Blob([data],{type:mime||'application/octet-stream'})), el=document.createElement('a'); el.href=u; el.download=name; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); return 'Saved.'; }
   catch(e){ return 'This page cannot download files here. Use Copy and save the text yourself.'; } }
-function exportVector(fmt){ if(!W) return; const text=fmt==='svg'?toSVG(vecRecord()):toDXF(vecRecord()), ext='.'+fmt;
-  dlg(fmt==='svg'?'Export Model Screen to SVG':'Export Model Screen to DXF',`<label style="display:flex;gap:6px;align-items:center">File name: <input id="vxName" value="${esc(fileName)}" style="flex:1;height:22px;border:1px solid var(--chrome-line);padding:0 4px"><span>${ext}</span></label>
-   <p style="margin:0;max-width:480px;color:var(--muted)">${fmt==='svg'?'The visible drawing, as on the screen (vector lines and text).':'The visible drawing in model coordinates (metres): lines, filled arrowheads and text, in layers LINES, FILL and TEXT.'}</p><textarea readonly id="vxTxt">${esc(text)}</textarea>
+/* PostScript, EPS and PDF writers (FOpenTool's own, no library): the recorded screen drawing, 1 px = 0.75 pt, Helvetica text in Latin-1.
+   Transparency is flattened against white. Characters outside Latin-1 are spelled with the nearest ASCII (− → -, σ → s, ⁴ → 4). */
+const VEC_CH={'−':'-','–':'-','—':'-','⁰':'0','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','₀':'0','₁':'1','₂':'2','₃':'3','σ':'s','τ':'t','ε':'e','θ':'th','ν':'nu','α':'a','δ':'d','Δ':'D','λ':'l','π':'pi','φ':'phi','γ':'g','Σ':'S','≤':'<=','≥':'>=','→':'->','′':"'",'″':'"','⟨':'<','⟩':'>','✓':'v'};
+const vecLatin=t=>[...String(t)].map(c=>c.charCodeAt(0)<256?c:VEC_CH[c]??'?').join('');
+const vecRGB=(c,a=1)=>{ const m=/^#([0-9a-f]{6})$/i.exec(c||'')||/^#([0-9a-f]{3})$/i.exec(c||''); let r=0,g=0,b=0; if(m){ let h=m[1]; if(h.length===3) h=h.split('').map(x=>x+x).join(''); const v=parseInt(h,16); r=(v>>16)/255; g=((v>>8)&255)/255; b=(v&255)/255; }
+  else { const n=/rgba?\(([^)]+)\)/.exec(c||''); if(n){ const p=n[1].split(',').map(Number); [r,g,b]=p.slice(0,3).map(v=>v/255); if(p.length>3) a*=p[3]; } }
+  return [r,g,b].map(v=>+(1-a*(1-v)).toFixed(4)); };
+const vecStr=t=>'('+[...vecLatin(t)].map(c=>{ const k=c.charCodeAt(0); return c==='('||c===')'||c==='\\'?'\\'+c:k<32||k>126?'\\'+k.toString(8).padStart(3,'0'):c; }).join('')+')';
+const HELV=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const helvW=(t,size,bold)=>[...vecLatin(t)].reduce((s,c)=>{ const k=c.charCodeAt(0); return s+(k>=32&&k<=126?HELV[k-32]:556); },0)/1000*size*(bold?1.06:1);
+const VEC_BL={middle:.35,top:.8,hanging:.8,bottom:-.2,alphabetic:0,ideographic:-.2};   /* downward shift of the baseline, in font sizes */
+function toPS(v,eps){ const k=.75, Wp=Math.ceil(W*k), Hp=Math.ceil(H*k), n=x=>(Math.round(x*100)/100).toString(), o=[];
+  o.push(eps?'%!PS-Adobe-3.0 EPSF-3.0':'%!PS-Adobe-3.0',`%%BoundingBox: 0 0 ${Wp} ${Hp}`,'%%Creator: FOpenTool','%%Pages: 1','%%EndComments',
+    '/rf { findfont dup length dict begin { 1 index /FID ne { def } { pop pop } ifelse } forall /Encoding ISOLatin1Encoding def currentdict end definefont pop } bind def',
+    '/HL /Helvetica rf /HB /Helvetica-Bold rf',eps?'':`<< /PageSize [${Wp} ${Hp}] >> setpagedevice`,'%%Page: 1 1','gsave',`0 ${Hp} translate ${k} ${-k} scale`,'1 setlinejoin 1 setlinecap');
+  for(const it of v.items){ const [r,g,b]=vecRGB(it.c,it.a??1);
+    if(it.k==='t'){ const sz=fontPx(it.font), bold=/bold/.test(it.font), al=it.al==='center'?'dup stringwidth pop 2 div neg':it.al==='right'||it.al==='end'?'dup stringwidth pop neg':'0';
+      o.push(`gsave ${r} ${g} ${b} setrgbcolor ${n(it.x)} ${n(it.y)} translate ${it.ang?n(it.ang*180/Math.PI)+' rotate ':''}1 -1 scale /${bold?'HB':'HL'} findfont ${n(sz)} scalefont setfont 0 0 moveto ${vecStr(it.t)} ${al} ${n(-(VEC_BL[it.bl]??0)*sz)} rmoveto show grestore`); continue; }
+    const path=it.p.map(s=>s.pts.map((p,i)=>`${n(p[0])} ${n(p[1])} ${i?'lineto':'moveto'}`).join(' ')+(s.closed?' closepath':'')).join(' '); if(!path) continue;
+    o.push(it.k==='f'?`newpath ${path} ${r} ${g} ${b} setrgbcolor fill`:`newpath ${path} ${r} ${g} ${b} setrgbcolor ${n(it.w)} setlinewidth [${(it.dash||[]).map(n).join(' ')}] 0 setdash stroke`); }
+  o.push('grestore','showpage','%%EOF'); return o.join('\n')+'\n'; }
+function toPDF(v){ const k=.75, Wp=Math.ceil(W*k), Hp=Math.ceil(H*k), n=x=>(Math.round(x*100)/100).toString(), X=x=>n(x*k), Y=y=>n(Hp-y*k), c=['1 J 1 j'];
+  for(const it of v.items){ const [r,g,b]=vecRGB(it.c,it.a??1);
+    if(it.k==='t'){ const sz=fontPx(it.font)*k, bold=/bold/.test(it.font), w=helvW(it.t,sz,bold), dx=it.al==='center'?-w/2:it.al==='right'||it.al==='end'?-w:0, dy=-(VEC_BL[it.bl]??0)*sz, a=-(it.ang||0), ca=Math.cos(a), sa=Math.sin(a);
+      c.push(`BT ${r} ${g} ${b} rg /${bold?'F2':'F1'} ${n(sz)} Tf ${n(ca)} ${n(sa)} ${n(-sa)} ${n(ca)} ${X(it.x)} ${Y(it.y)} Tm ${n(dx)} ${n(dy)} Td ${vecStr(it.t)} Tj ET`); continue; }
+    const path=it.p.map(s=>s.pts.map((p,i)=>`${X(p[0])} ${Y(p[1])} ${i?'l':'m'}`).join(' ')+(s.closed?' h':'')).join(' '); if(!path) continue;
+    c.push(it.k==='f'?`${r} ${g} ${b} rg ${path} f`:`${r} ${g} ${b} RG ${n(it.w*k)} w [${(it.dash||[]).map(d=>n(d*k)).join(' ')}] 0 d ${path} S`); }
+  const stream=c.join('\n'), objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${Wp} ${Hp}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const off=[]; objs.forEach((ob,i)=>{ off.push(out.length); out+=`${i+1} 0 obj\n${ob}\nendobj\n`; });
+  const xr=out.length; out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info << /Creator (FOpenTool) >> >>\nstartxref\n${xr}\n%%EOF\n`; return out; }
+function exportVector(fmt){ if(!W) return; const v=vecRecord(), text=fmt==='svg'?toSVG(v):fmt==='dxf'?toDXF(v):fmt==='pdf'?toPDF(v):toPS(v,fmt==='eps'), ext='.'+fmt;
+  const NAME={svg:'SVG',dxf:'DXF',pdf:'PDF',eps:'Encapsulated PostScript',ps:'PostScript'}, MIME={svg:'image/svg+xml',dxf:'application/dxf',pdf:'application/pdf',eps:'application/postscript',ps:'application/postscript'};
+  const NOTE={svg:'The visible drawing, as on the screen (vector lines and text).',dxf:'The visible drawing in model coordinates (metres): lines, filled arrowheads and text, in layers LINES, FILL and TEXT.',pdf:'The visible drawing as a one-page vector PDF (1 screen pixel = 0.75 pt, Helvetica text).',eps:'The visible drawing as Encapsulated PostScript (vector, Helvetica text), for placing in documents.',ps:'The visible drawing as a one-page PostScript file (vector, Helvetica text).'};
+  dlg(`Export Model Screen to ${NAME[fmt]}`,`<label style="display:flex;gap:6px;align-items:center">File name: <input id="vxName" value="${esc(fileName)}" style="flex:1;height:22px;border:1px solid var(--chrome-line);padding:0 4px"><span>${ext}</span></label>
+   <p style="margin:0;max-width:480px;color:var(--muted)">${NOTE[fmt]}</p><textarea readonly id="vxTxt">${esc(text)}</textarea>
    <div class="btnrow"><button class="pb def" id="vxDown">Download</button><button class="pb" id="vxCopy">Copy</button><button class="pb" data-close>Close</button></div>`,b=>{
     const ta=b.querySelector('#vxTxt'); b.querySelector('#vxCopy').onclick=e=>copyText(ta.value,e.target,ta);
-    b.querySelector('#vxDown').onclick=async()=>{ fileName=(b.querySelector('#vxName').value.trim()||'model').replace(/\.(svg|dxf|ftl|json)$/i,'');
-      const data=fmt==='dxf'?Uint8Array.from(text,c=>{ const k=c.charCodeAt(0); return k<256?k:63; }):text; ui.msg=await saveFile(fileName+ext,data,fmt==='svg'?'image/svg+xml':'application/dxf'); renderTop(); }; }); }
+    b.querySelector('#vxDown').onclick=async()=>{ fileName=(b.querySelector('#vxName').value.trim()||'model').replace(/\.(svg|dxf|pdf|eps|ps|ftl|json)$/i,'');
+      const data=fmt==='svg'?text:Uint8Array.from(text,c=>{ const k=c.charCodeAt(0); return k<256?k:63; }); ui.msg=await saveFile(fileName+ext,data,MIME[fmt]); renderTop(); }; }); }
 function exportLines(mode){ if(!RES?.ok) return; const ms=selMembers(); const list=ms.length?ms:M.members; const q=ui.q==='D'?'D':ui.q; const step=mode==='step'&&M.step>0?M.step:null;
   const rows=[['member','x_'+U('len'),...(q==='D'?['Dx_'+U('disp'),'Dy_'+U('disp')]:[QN[q][0].replace(' ','_')+'_'+U(QN[q][1])])]];
   list.forEach(m=>{ const r=RES.rm.get(m.id); if(!r) return; const xs=step?stepXs(r.L,step):samplesX(r,0);

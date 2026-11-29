@@ -28,7 +28,7 @@ Still to do:
 - [x] Editing Mode "None" at startup, Ftool's reaction report (springs, inclined axes) and hinge drawing
 - [x] Export Model Screen to DXF and SVG
 - [x] Support, spring, hinge, rigid-member, thermal-load and reaction drawing as in Ftool; report wording for rigid members and members without loads
-- [ ] Export Model Screen formats: PDF, EMF, EPS, PostScript, CGM, DGN
+- [x] Export Model Screen formats: PDF, EPS and PostScript (own writers); EMF, CGM and DGN stay disabled
 
 Maintenance: [x] sources split into `src/` with `build.py` (session 6).
 
