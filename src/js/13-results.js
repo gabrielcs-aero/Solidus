@@ -15,7 +15,7 @@ function enterResults(mode,q){
 function exitResults(){ ui.fbd=null; ui.pq=null; ui.res=null; ui.il=null; ui.ilTr=null; ui.env=null; RES=null; ui.info=null; $('#ssv').hidden=true; }
 function resMsg(){ if(!RES||!RES.ok) return RES?RES.error:''; const w=RES.warn&&RES.warn.length?RES.warn[0]+'  ':'';
   if(ui.res==='diag'&&ui.q==='F') return w+(ui.fbd?(ui.fbd.t==='tc'?`Method of sections: members ${ui.fbd.ids.join(', ')} cut. Shift+click members to change the cut.`:`Free-body diagram of ${ui.fbd.t==='m'?`member ${ui.fbd.id}, cut at x = ${fqu('len',ui.fbd.x)}`:`node ${ui.fbd.id}`}. Click another point, member or node, or empty space for the whole structure.`):`Free-body diagram of the whole structure. Click a member (sets a cut there) or a node to isolate it.${M.opt.truss?' Shift+click members to cut the truss (method of sections).':''}`);
-  if(ui.res==='diag'&&ui.q==='S') return w+(ui.cut?'Section stresses shown. Click another point on a member to move the cut.':'Select a point on a member to see the stresses in its cross-section.');
+  if(ui.res==='diag'&&ui.q==='S') return w+(ui.cut?'Section stresses shown. Click another point on a member to move the cut.':'Select a point on a member to see the stresses in its cross-section.')+((ui.sAlong??'nl')!=='none'?' Along the members: red tension, blue compression.':'');
   return w+resMsgBase(); }
 function resMsgBase(){ const nm={N:'axial force',V:'shear force',M:'bending moment',D:'deformed configuration'}[ui.q];
   if(ui.res==='env') return `Select a point on a member to get ${nm} envelope results.`;

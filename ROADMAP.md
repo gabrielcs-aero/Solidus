@@ -74,12 +74,12 @@ Follows the course content in order: stress analysis, theory of elasticity, fail
 - [x] Pure bending: normal stress at any point of a section, σ = M·y/I, chosen by clicking a member
 - [x] Normal stress diagram over the cross-section, with maximum tension and compression
 - [x] Neutral line position, y₀ = N·I/(M·A), drawn on the section
-- [ ] Neutral line drawn along the member
+- [x] Neutral line drawn along the member, with the tension and compression zones (Section Stresses, "Along the members")
 - [x] Transverse loading: shear stress distribution τ = V·Q/(I·b)
 - [x] Shear flow in built-up sections: q = V·Q/I at any fiber and the connector spacing s = F/q (Section Stresses)
 - [x] Combined loading: axial force plus bending (σ = N/A ± M·c/I), with the largest tension and compression along each member
 - [x] Core (kern) of the section in the plane of bending, with the eccentricity e = −M/N at the cut
-- [ ] Stress envelope diagrams along each member
+- [x] Stress envelope diagrams along each member: the extreme fiber stresses with the largest tension and compression written
 
 **2. Theory of elasticity**
 - [x] Stress vector on a plane with normal n, t = σ·n, split into normal and shear parts

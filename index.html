@@ -1174,6 +1174,42 @@ function drawDiagram(){ const P=C(), q=ui.q, step=M.step, mpos=M.opt.mPos==='ten
 function cutRec(){ if(!ui.cut||!RES||!RES.ok) return null; const r=RES.rm.get(ui.cut.mid); return r||null; }
 function drawCut(){ const r=cutRec(), P=C(); if(!r) return; const a=nodeById(r.m.i), x=ui.cut.xi*r.L, [sx,sy]=toS(a.x+r.c*x,a.y+r.s*x), nx=-r.s, ny=-r.c;
   ctx.strokeStyle=P.sel; ctx.lineWidth=2; line(sx+nx*14,sy+ny*14,sx-nx*14,sy-ny*14); text('S',sx+nx*22,sy+ny*22,P.sel); }
+/* Section Stresses, along the members (ui.sAlong): 'nl' draws each member as a strip of its depth (upper fibers on the upper side), red where
+   the fibers are in tension and blue where they are compressed, with the neutral line σ = 0 at y₀ = N·I/(M·A) from the centroid wherever it
+   falls inside the section; 'fib' draws the extreme fiber stresses σ = N/A ∓ M·c/I along each member, the upper fiber's on the upper side and
+   the lower fiber's on the lower side, with the largest tension and compression of each member written. */
+const SA_COL={t:'#F2B4B4',c:'#B4C6F2',tl:'#C00000',cl:'#0000C0'};
+function stressAt(r,x){ const P=r.P, A=P.A, I=P.I, d=P.d, sg=r.sg, cUp=sg>0?d-P.yb:P.yb, cLow=sg>0?P.yb:d-P.yb, N=r.N(x), Mf=sg*r.Mf(x);
+  return {A,I,d,cUp,cLow,N,Mf,sUp:N/A-Mf*cUp/I,sLow:N/A+Mf*cLow/I,y0:Math.abs(Mf)>1e-12*Math.max(1,Math.abs(N)*d)?N*I/(Mf*A):null}; }
+function drawStressAlong(){ const mode=ui.sAlong??'nl'; if(!mode||mode==='none'||!RES||!RES.ok) return;
+  const recs=RES.recs.filter(r=>!r.m.rigid&&r.P&&r.P.A>0&&r.P.I>0&&r.P.d>0), geo=r=>{ const a=nodeById(r.m.i), A=toS(a.x,a.y), B=toS(a.x+r.c*r.L,a.y+r.s*r.L), up=fiber(r.c,r.s).up, us=[up[0],-up[1]];
+    return (x,o)=>[A[0]+(B[0]-A[0])*x/r.L+us[0]*o,A[1]+(B[1]-A[1])*x/r.L+us[1]*o]; };
+  const quad=(p,x0,x1,o0a,o0b,o1a,o1b,col)=>{ const a=p(x0,o0a), b=p(x1,o1a), c=p(x1,o1b), d=p(x0,o0b); ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(c[0],c[1]); ctx.lineTo(d[0],d[1]); ctx.closePath(); ctx.fill(); };
+  const xsOf=r=>{ const s=new Set(samplesX(r,0)); for(let k=0;k<=96;k++) s.add(r.L*k/96); return [...s].sort((a,b)=>a-b); };
+  ctx.save();
+  if(mode==='nl'){ const h=9;
+    for(const r of recs){ const p=geo(r), xs=xsOf(r), off=(s,yf)=>-h+(yf+s.cLow)/s.d*2*h;
+      for(let k=0;k<xs.length-1;k++){ const x0=xs[k], x1=xs[k+1], s=stressAt(r,(x0+x1)/2);
+        let tl, th;   /* tension interval of yf */
+        if(s.y0==null){ [tl,th]=s.N>0?[-s.cLow,s.cUp]:[0,0]; } else if(s.Mf>0){ tl=-s.cLow; th=Math.min(Math.max(s.y0,-s.cLow),s.cUp); } else { tl=Math.min(Math.max(s.y0,-s.cLow),s.cUp); th=s.cUp; }
+        if(s.y0==null&&!(s.N>0)){ quad(p,x0,x1,-h,h,-h,h,Math.abs(s.N)>1e-12?SA_COL.c:'#E4E4E4'); continue; }
+        const oa=off(s,tl), ob=off(s,th); if(ob>oa+1e-9) quad(p,x0,x1,oa,ob,oa,ob,SA_COL.t);
+        if(oa>-h+1e-9) quad(p,x0,x1,-h,oa,-h,oa,SA_COL.c); if(ob<h-1e-9) quad(p,x0,x1,ob,h,ob,h,SA_COL.c); }
+      ctx.strokeStyle='#808080'; ctx.lineWidth=.8; for(const o of [-h,h]){ const a=p(0,o), b=p(r.L,o); line(a[0],a[1],b[0],b[1]); }
+      ctx.strokeStyle='#000'; ctx.lineWidth=1.6; ctx.beginPath(); let on=false;
+      for(const x of xs){ const s=stressAt(r,x); if(s.y0!=null&&s.y0>-s.cLow&&s.y0<s.cUp){ const q=p(x,off(s,s.y0)); on?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); on=true; } else on=false; }
+      ctx.stroke(); } }
+  else { let mx=0; const data=recs.map(r=>{ const xs=xsOf(r), ss=xs.map(x=>stressAt(r,x)); ss.forEach(s=>{ mx=Math.max(mx,Math.abs(s.sUp),Math.abs(s.sLow)); }); return {r,xs,ss}; });
+    if(!(mx>0)){ ctx.restore(); return; } const k=Math.min(W,H)*.07/mx*Math.pow(10,(ui.pot||0)/50);
+    for(const {r,xs,ss} of data){ const p=geo(r);
+      for(const side of [1,-1]){ const v=i=>side>0?ss[i].sUp:ss[i].sLow, o=i=>side*Math.abs(v(i))*k;
+        for(let i=0;i<xs.length-1;i++){ const vm=(v(i)+v(i+1))/2; if(Math.abs(v(i))+Math.abs(v(i+1))<1e-12*mx) continue;
+          if(v(i)*v(i+1)<0){ const t=v(i)/(v(i)-v(i+1)), xm=xs[i]+(xs[i+1]-xs[i])*t; quad(p,xs[i],xm,0,o(i),0,0,v(i)>0?SA_COL.t:SA_COL.c); quad(p,xm,xs[i+1],0,0,0,o(i+1),v(i+1)>0?SA_COL.t:SA_COL.c); }
+          else quad(p,xs[i],xs[i+1],0,o(i),0,o(i+1),vm>0?SA_COL.t:SA_COL.c); }
+        ctx.strokeStyle='#404040'; ctx.lineWidth=1; ctx.beginPath(); xs.forEach((x,i)=>{ const q=p(x,o(i)); i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); }); ctx.stroke(); }
+      let bt=null, bc=null; ss.forEach((s,i)=>{ for(const [v,sd] of [[s.sUp,1],[s.sLow,-1]]){ if(v>0&&(!bt||v>bt.v)) bt={v,x:xs[i],sd}; if(v<0&&(!bc||v<bc.v)) bc={v,x:xs[i],sd}; } });
+      for(const b of [bt,bc]){ if(!b||Math.abs(b.v)<1e-6*mx) continue; const q=p(b.x,b.sd*(Math.abs(b.v)*k+10)); text(fq('stress',b.v),q[0],q[1],b.v>0?SA_COL.tl:SA_COL.cl,0,'center','middle','rgba(255,255,255,.75)'); } } }
+  ctx.restore(); }
 function drawSectionView(){ const ov=$('#ssv'), r=cutRec(), on=!!(ui.res==='diag'&&ui.q==='S'&&r); ov.hidden=!on; if(!on) return;
   const s=sectionStress(r,ui.cut.xi*r.L), cvs=$('#scv'), Wc=cvs.clientWidth, Hc=cvs.clientHeight, dp=window.devicePixelRatio||1; cvs.width=Math.round(Wc*dp); cvs.height=Math.round(Hc*dp);
   const g=cvs.getContext('2d'); g.setTransform(dp,0,0,dp,0,0); g.fillStyle='#FFFFFF'; g.fillRect(0,0,Wc,Hc);
@@ -1202,10 +1238,10 @@ function drawSectionView(){ const ov=$('#ssv'), r=cutRec(), on=!!(ui.res==='diag
     g.fillStyle='rgba(0,0,255,.12)'; g.fill(); g.strokeStyle='#0000FF'; g.lineWidth=1.3; g.stroke(); T(fq('stress',s.tauMax),Math.min(Wc-20,tx0+Math.abs(s.tauMax)*ts+2),Y(s.tauAt)-8,'#E00000'); }
   else T(s.taus?'0':'average only',tx0+30,top+ph/2,'#555');
   g.strokeStyle='#000'; g.lineWidth=1; ln(tx0,top-4,tx0,bot+4); }
-function panelSection(){ const r=cutRec();
-  if(!r) return `<div class="pt">Section Stresses</div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:2px 0 6px"><span style="flex-basis:100%">Go to the largest normal stress:</span><button class="pb" style="flex:1;min-width:0;padding:0 4px;white-space:nowrap" data-act="smax:t" title="Move the cut to the largest tensile normal stress in the structure">Tension</button><button class="pb" style="flex:1;min-width:0;padding:0 4px;white-space:nowrap" data-act="smax:c" title="Move the cut to the largest compressive normal stress in the structure">Compression</button></div><p style="text-align:center;color:var(--muted)">Click a point on a member to cut it there. This panel shows the internal forces at the cut, the normal stress σ = N/A − M·y/I, the neutral line and the shear stress τ = V·Q/(I·b).</p>`;
-  return `<div class="pt">Section Stresses</div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:2px 0 6px"><span style="flex-basis:100%">Go to the largest normal stress:</span><button class="pb" style="flex:1;min-width:0;padding:0 4px;white-space:nowrap" data-act="smax:t" title="Move the cut to the largest tensile normal stress in the structure">Tension</button><button class="pb" style="flex:1;min-width:0;padding:0 4px;white-space:nowrap" data-act="smax:c" title="Move the cut to the largest compressive normal stress in the structure">Compression</button></div><label class="fl" style="grid-template-columns:1fr"><span>Cut position along member ${r.m.id} (start → end)</span></label><input type="range" id="cutX" min="0" max="1" step="0.0025" value="${ui.cut.xi}" style="width:100%" aria-label="Cut position"><div class="ssn" id="ssNums"></div>`; }
-function updateSectionView(){ const r=cutRec(), box=$('#ssNums'); drawSectionView(); if(!r||!box) return;
+function panelSection(){ const r=cutRec(), sal=`<div style="display:flex;gap:4px;align-items:center;margin:2px 0 6px"><span>Along the members:</span><select id="sAlong" style="flex:1;min-width:0;height:22px">${[['none','Nothing'],['nl','Neutral line, tension and compression zones'],['fib','Extreme fiber stresses']].map(([v,t])=>`<option value="${v}"${(ui.sAlong??'nl')===v?' selected':''}>${t}</option>`).join('')}</select></div>`;
+  if(!r) return `<div class="pt">Section Stresses</div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:2px 0 6px"><span style="flex-basis:100%">Go to the largest normal stress:</span><button class="pb" style="flex:1;min-width:0;padding:0 4px;white-space:nowrap" data-act="smax:t" title="Move the cut to the largest tensile normal stress in the structure">Tension</button><button class="pb" style="flex:1;min-width:0;padding:0 4px;white-space:nowrap" data-act="smax:c" title="Move the cut to the largest compressive normal stress in the structure">Compression</button></div>${sal}<p style="text-align:center;color:var(--muted)">Click a point on a member to cut it there. This panel shows the internal forces at the cut, the normal stress σ = N/A − M·y/I, the neutral line and the shear stress τ = V·Q/(I·b).</p>`;
+  return `<div class="pt">Section Stresses</div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:2px 0 6px"><span style="flex-basis:100%">Go to the largest normal stress:</span><button class="pb" style="flex:1;min-width:0;padding:0 4px;white-space:nowrap" data-act="smax:t" title="Move the cut to the largest tensile normal stress in the structure">Tension</button><button class="pb" style="flex:1;min-width:0;padding:0 4px;white-space:nowrap" data-act="smax:c" title="Move the cut to the largest compressive normal stress in the structure">Compression</button></div>${sal}<label class="fl" style="grid-template-columns:1fr"><span>Cut position along member ${r.m.id} (start → end)</span></label><input type="range" id="cutX" min="0" max="1" step="0.0025" value="${ui.cut.xi}" style="width:100%" aria-label="Cut position"><div class="ssn" id="ssNums"></div>`; }
+function updateSectionView(){ const r=cutRec(), box=$('#ssNums'), sa=$('#sAlong'); if(sa) sa.onchange=()=>{ ui.sAlong=sa.value; draw(); }; drawSectionView(); if(!r||!box) return;
   const s=sectionStress(r,ui.cut.xi*r.L), rg=memberStressRange(r), sec=r.sec, f=v=>fq('stress',v), su=U('stress');
   const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
   let h=`<table>${row('Member',r.m.id)}${row('Cut at',`x = ${fqu('len',s.x)} (L = ${fqu('len',r.L)})`)}${row('Section',`${esc(sec.name)} (${SEC_TYPES[sec.type]?.label||sec.type})`)}</table>
@@ -1631,7 +1667,7 @@ function draw(){ if(!W) return; ctx.setTransform(dpr,0,0,dpr,0,0); const P=C(); 
   $('#stage').style.background=P.bg; drawGrid(); drawDims();
   const res=ui.res&&RES&&RES.ok;
   drawModel(res);
-  if(res){ const fb=fbdOn(); if(ui.res==='diag'){ if(ui.q==='D') drawDeformed(); else if(ui.q==='S') drawCut(); else if(fb){ drawLoads(); drawFBD(); } else drawDiagram(); } else if(ui.res==='il'){ drawIL(); drawILTrain(); } else if(ui.res==='env') drawEnv(); if(ui.res==='env') drawEnvQuery(); else drawQuery(); if(!fb){ drawReactions(); if(M.disp.loadRes) drawLoads(); } }
+  if(res){ const fb=fbdOn(); if(ui.res==='diag'){ if(ui.q==='D') drawDeformed(); else if(ui.q==='S'){ drawStressAlong(); drawCut(); } else if(fb){ drawLoads(); drawFBD(); } else drawDiagram(); } else if(ui.res==='il'){ drawIL(); drawILTrain(); } else if(ui.res==='env') drawEnv(); if(ui.res==='env') drawEnvQuery(); else drawQuery(); if(!fb){ drawReactions(); if(M.disp.loadRes) drawLoads(); } }
   else if(M.disp.loadEdit){ drawLoads(); drawTrainPreview(); }
   drawTool(); updateStatus(); }
 
@@ -1652,7 +1688,7 @@ function enterResults(mode,q){
 function exitResults(){ ui.fbd=null; ui.pq=null; ui.res=null; ui.il=null; ui.ilTr=null; ui.env=null; RES=null; ui.info=null; $('#ssv').hidden=true; }
 function resMsg(){ if(!RES||!RES.ok) return RES?RES.error:''; const w=RES.warn&&RES.warn.length?RES.warn[0]+'  ':'';
   if(ui.res==='diag'&&ui.q==='F') return w+(ui.fbd?(ui.fbd.t==='tc'?`Method of sections: members ${ui.fbd.ids.join(', ')} cut. Shift+click members to change the cut.`:`Free-body diagram of ${ui.fbd.t==='m'?`member ${ui.fbd.id}, cut at x = ${fqu('len',ui.fbd.x)}`:`node ${ui.fbd.id}`}. Click another point, member or node, or empty space for the whole structure.`):`Free-body diagram of the whole structure. Click a member (sets a cut there) or a node to isolate it.${M.opt.truss?' Shift+click members to cut the truss (method of sections).':''}`);
-  if(ui.res==='diag'&&ui.q==='S') return w+(ui.cut?'Section stresses shown. Click another point on a member to move the cut.':'Select a point on a member to see the stresses in its cross-section.');
+  if(ui.res==='diag'&&ui.q==='S') return w+(ui.cut?'Section stresses shown. Click another point on a member to move the cut.':'Select a point on a member to see the stresses in its cross-section.')+((ui.sAlong??'nl')!=='none'?' Along the members: red tension, blue compression.':'');
   return w+resMsgBase(); }
 function resMsgBase(){ const nm={N:'axial force',V:'shear force',M:'bending moment',D:'deformed configuration'}[ui.q];
   if(ui.res==='env') return `Select a point on a member to get ${nm} envelope results.`;

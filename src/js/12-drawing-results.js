@@ -116,7 +116,7 @@ function draw(){ if(!W) return; ctx.setTransform(dpr,0,0,dpr,0,0); const P=C(); 
   $('#stage').style.background=P.bg; drawGrid(); drawDims();
   const res=ui.res&&RES&&RES.ok;
   drawModel(res);
-  if(res){ const fb=fbdOn(); if(ui.res==='diag'){ if(ui.q==='D') drawDeformed(); else if(ui.q==='S') drawCut(); else if(fb){ drawLoads(); drawFBD(); } else drawDiagram(); } else if(ui.res==='il'){ drawIL(); drawILTrain(); } else if(ui.res==='env') drawEnv(); if(ui.res==='env') drawEnvQuery(); else drawQuery(); if(!fb){ drawReactions(); if(M.disp.loadRes) drawLoads(); } }
+  if(res){ const fb=fbdOn(); if(ui.res==='diag'){ if(ui.q==='D') drawDeformed(); else if(ui.q==='S'){ drawStressAlong(); drawCut(); } else if(fb){ drawLoads(); drawFBD(); } else drawDiagram(); } else if(ui.res==='il'){ drawIL(); drawILTrain(); } else if(ui.res==='env') drawEnv(); if(ui.res==='env') drawEnvQuery(); else drawQuery(); if(!fb){ drawReactions(); if(M.disp.loadRes) drawLoads(); } }
   else if(M.disp.loadEdit){ drawLoads(); drawTrainPreview(); }
   drawTool(); updateStatus(); }
 
