@@ -57,7 +57,7 @@ Follows the course content in order: rigid-body equilibrium, structural analysis
 **4. Deformation under axial load**
 - [x] Normal stress, strain and elongation of each member, δ = NL/(EA)
 - [x] Statically determinate axial structures
-- [x] Statically indeterminate axial structures: elongations checked against the displacements (compatibility); a written-out compatibility equation for a chosen chain is still to do
+- [x] Statically indeterminate axial structures: elongations checked against the displacements (compatibility), and the compatibility equation written out for a straight bar between two supports (force method: the far support replaced by its force X, δ⁰ + X·ΣL/EA = Δ, with thermal loads and axial distributed loads)
 - [x] Temperature effects: free thermal elongation and the stresses it causes when restrained
 
 **5. Geometry of masses**

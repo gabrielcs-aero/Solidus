@@ -2527,6 +2527,48 @@ function toolComposite(){ const lu=U('sec');
         commit(()=>{ const it=newItem('sec',{name:`Composite ${L_('sec').length+1}`,type:'integral',orient:0,p:{A:c.A,As:c.A,I:c.Ix,d:y1-y0,yb:c.yb-y0}}); M.cur.sec=it.id; ui.panel='sec'; });
         closeDlg(); ui.msg=`Section "${item('sec',M.cur.sec).name}" created with A, I about the horizontal centroidal axis, d and ȳ; As = A (edit it in the Section panel).`; renderAll(); } }); }); }
 
+/* ---- Compatibility equation of a straight axial bar between two supports (force method, one redundant). The chain is the member and the
+   collinear members that continue it; both end supports hold it along its axis, no inner node is held along it and no other member joins it.
+   The support at the far end B is removed and replaced by its force X (tension positive). In the released bar N⁰(x) comes from the loads
+   between the cut and B; δ⁰ = Σ(∫N⁰ dx/(EA) + α·ΔT·L); f = Σ L/(EA). Compatibility: δ⁰ + X·f = Δ (Δ = 0, or the prescribed movement of B
+   relative to A), so X = (Δ − δ⁰)/f and N = N⁰ + X, checked against the stiffness solution. ---- */
+function axialCompat(S,r0){ if(M.opt.truss) return null; const ch=beamChain(S,r0,true), d=ch.d, n=ch.ids.length, nd=k=>nodeById(ch.ids[k]);
+  const along=(sp)=>{ if(!sp) return 'free'; const th=((sp.x===1&&sp.y===1&&sp.r===1)?0:sp.ang||0)*Math.PI/180, ax=[[Math.cos(th),Math.sin(th)],[-Math.sin(th),Math.cos(th)]], on=[0,1].filter(j=>Math.abs(ax[j][0]*d[0]+ax[j][1]*d[1])>1e-9), st=[sp.x,sp.y];
+    return on.every(j=>st[j]===1)?(sp.pr?'pr':'held'):on.some(j=>st[j]===2)?'spring':'free'; };
+  const ea=along(nd(0).sup), eb=along(nd(n-1).sup);
+  if(ea==='free'||eb==='free') return {ch,note:`The bar is free along its axis at node ${ch.ids[ea==='free'?0:n-1]}: it is statically determinate along the axis (no compatibility equation is needed).`};
+  if(ea==='spring'||eb==='spring') return {ch,note:'An end support is a spring along the axis: the compatibility equation would include the spring; the stiffness solution handles it.'};
+  for(let k=1;k<n-1;k++){ const id=ch.ids[k]; if(S.recs.some(r=>(r.m.i===id||r.m.j===id)&&!ch.segs.includes(r))) return {ch,note:`Other members join the bar at node ${id}: it is part of a frame, so its compatibility is solved with the whole structure.`};
+    if(along(nd(k).sup)!=='free') return {ch,note:`Node ${id} is also held along the axis: the bar has more than one redundant.`}; }
+  const ts=ch.ts, L=ch.L, kd=S.idx;
+  const nodalF=ch.ids.map((id,k)=>{ if(k===0) return 0; const ld=item('nodal',nd(k).load); return ld?(ld.fx||0)*d[0]+(ld.fy||0)*d[1]:0; });
+  const seg=ch.segs.map((r,k)=>{ const f=ch.dir(r), a=ts[k], b=ts[k+1], s=f?1:-1, pc=tl=>s*(r.pi+(r.pj-r.pi)*(f?tl:r.L-tl)/r.L);   /* axial load per length along d at local chain offset tl */
+    return {r,a,b,f,pc}; });
+  const pInt=(k,t)=>{ const g=seg[k], h=g.b-t; if(h<=0) return 0; const t0=t-g.a; return h/6*(g.pc(t0)+4*g.pc(t0+h/2)+g.pc(g.b-g.a)); };   /* ∫ from t to the segment end, exact for linear p */
+  const N0=t=>{ let v=0; ch.ids.forEach((id,k)=>{ if(ts[k]>t+1e-12*L) v+=nodalF[k]; }); seg.forEach((g,k)=>{ if(g.b>t) v+=pInt(k,Math.max(t,g.a)); }); return v; };
+  const Tc=r=>{ const lt=item('therm',r.m.ld.t); return lt?(lt.tb||0)+((lt.tt||0)-(lt.tb||0))*(r.P.yb/r.P.d||0):0; };
+  const rows=seg.map(g=>{ const r=g.r, h=g.b-g.a, n0a=N0(g.a+1e-9*L), n0m=N0((g.a+g.b)/2), n0b=N0(g.b-1e-9*L), iN=h/6*(n0a+4*n0m+n0b), al=r.mat.alpha||0, T=Tc(r);
+    return {r,h,n0a,n0b,EA:r.EA,dN:iN/r.EA,dT:al*T*h,al,T,f:h/r.EA}; });
+  const uA=S.rm.get(ch.segs[0].m.id), uB=S.rm.get(ch.segs[n-2].m.id), ud=(r,end)=>{ const u=r.defl(end?r.L:0); return u[0]*d[0]+u[1]*d[1]; };
+  const Da=ch.dir(ch.segs[0])?ud(uA,0):ud(uA,1), Db=ch.dir(ch.segs[n-2])?ud(uB,1):ud(uB,0), Delta=(ea==='pr'||eb==='pr')?Db-Da:0;
+  const d0=rows.reduce((s,o)=>s+o.dN+o.dT,0), fs=rows.reduce((s,o)=>s+o.f,0), X=(Delta-d0)/fs;
+  rows.forEach(o=>{ o.Na=o.n0a+X; o.Nb=o.n0b+X; const r=o.r, f=ch.dir(r); o.NAa=r.N(f?0:r.L); o.NAb=r.N(f?r.L:0); });
+  const Ftot=nodalF.reduce((s,v)=>s+v,0)+seg.reduce((s,g,k)=>s+pInt(k,g.a),0);
+  return {ch,rows,d0,fs,X,Delta,pr:ea==='pr'||eb==='pr',RA:-(X+Ftot),nodalF}; }
+function axialCompatHTML(S,r0){ const C=axialCompat(S,r0); if(!C) return ''; const ch=C.ch, A=ch.ids[0], B=ch.ids[ch.ids.length-1];
+  if(C.note) return `<h5 class="fbh">Compatibility</h5><p class="tnote" style="margin:0">Bar: nodes ${ch.ids.join(' – ')}. ${C.note}</p>`;
+  const e4=v=>fmtNum(v,'e',4), ref=Math.max(...C.rows.map(o=>Math.max(Math.abs(o.NAa),Math.abs(o.NAb))),1e-12), z=v=>Math.abs(v)<1e-9*ref?0:v;
+  const ok=C.rows.every(o=>Math.abs(o.Na-o.NAa)<=1e-6*ref&&Math.abs(o.Nb-o.NAb)<=1e-6*ref), nn=(a,b)=>Math.abs(a-b)>1e-9*ref?`${fq('force',z(a))} → ${fq('force',z(b))}`:fq('force',z(a));
+  return `<h5 class="fbh">Compatibility (statically indeterminate bar)</h5>
+   <p style="margin:0">Bar: nodes ${ch.ids.join(' – ')}, held along its axis at nodes ${A} and ${B}: one redundant. Remove the support at node ${B} along the axis and replace it by its force X (positive when it stretches the bar). In the released bar N⁰ comes from the loads between each section and node ${B}.</p>
+   <table class="mt fbt"><tr><th>Member</th><th>L (${U('len')})</th><th>EA (kN)</th><th>N⁰ (${U('force')})</th><th>∫N⁰dx/EA (${U('disp')})</th><th>α·ΔT·L (${U('disp')})</th><th>L/EA (m/kN)</th></tr>
+   ${C.rows.map(o=>`<tr><td>${o.r.m.id}</td><td>${fq('len',o.h)}</td><td>${e4(o.EA)}</td><td>${nn(o.n0a,o.n0b)}</td><td>${fq('disp',o.dN)}</td><td>${fq('disp',o.dT)}</td><td>${e4(o.f)}</td></tr>`).join('')}</table>
+   <div class="feq"><div>δ<sub>${A}${B}</sub> = Σ(∫N⁰dx/EA + α·ΔT·L) + X·Σ L/EA = ${C.pr?`Δ (prescribed movement of node ${B} relative to node ${A}: ${fqu('disp',C.Delta)})`:'0 (the supports do not move)'}</div>
+   <div>${e4(C.d0)} m + X·${e4(C.fs)} m/kN = ${e4(C.Delta)} m → X = <b>${fqu('force',C.X)}</b></div>
+   <div>N = N⁰ + X; reactions along the axis (toward node ${B} positive): at node ${B} ${fqu('force',C.X)}, at node ${A} ${fqu('force',C.RA)}</div></div>
+   <table class="mt fbt"><tr><th>Member</th><th>N = N⁰ + X (${U('force')})</th><th>analysis</th></tr>${C.rows.map(o=>`<tr><td>${o.r.m.id}</td><td>${nn(o.Na,o.Nb)}</td><td>${nn(o.NAa,o.NAb)}</td></tr>`).join('')}</table>
+   <p class="tnote" style="margin:2px 0 0">${ok?'N from the compatibility equation equals the axial force of the stiffness solution ✓':'N differs from the stiffness solution (check the supports).'}</p>`; }
+
 /* ---- Axial deformation of each member: σ = N/A, ε = σ/E + α·ΔT, δ = ∫N/(EA)dx + α·ΔT·L, compared with the elongation u_j − u_i from the
    analysis (statically indeterminate cases included: the stiffness method enforces compatibility). ΔT is the temperature change at the
    centroid of a thermal load. ---- */
@@ -2541,14 +2583,14 @@ function toolAxial(){ const S=ensureRes(); if(!S){ msgBox('Axial Deformation\n\n
     <table class="mt fbt"><tr><th>Member</th><th>N (${U('force')})</th><th>σ = N/A (${su})</th><th>ε</th><th>N·L/(E·A) (${du})</th><th>α·ΔT·L (${du})</th><th>δ (${du})</th><th>u<sub>j</sub> − u<sub>i</sub> (${du})</th></tr>
     ${rows.map(o=>`<tr><td>${o.r.m.id}${o.rigid?'*':''}</td><td>${fq('force',o.Ni)}${Math.abs(o.Ni-o.Nj)>1e-9*Math.max(1,Math.abs(o.Ni))?` → ${fq('force',o.Nj)}`:''}</td><td class="${o.sig>1e-9?'tT':o.sig<-1e-9?'tC':''}">${fq('stress',o.sig)}</td><td>${fmtNum(o.eps,'e',3)}</td><td>${fq('disp',o.dM)}</td><td>${fq('disp',o.dT)}</td><td><b>${fq('disp',o.z(o.dM+o.dT))}</b></td><td>${fq('disp',o.z(o.dU))}</td></tr>`).join('')}</table>
     <p class="tnote">ε = σ/E + α·ΔT (ΔT at the centroid). The last column comes from the nodal displacements of the analysis; it equals δ, which is the compatibility condition the stiffness method enforces (in statically indeterminate structures the restrained thermal elongation becomes stress: σ = N/A ≠ 0 with δ smaller than α·ΔT·L).${rows.some(o=>o.rigid)?' * Rigid member or axial deformation off: its EA is made very large, so δ ≈ 0.':''}</p>
-    <h5 class="fbh">Detail</h5><select id="axSel">${rows.map((o,i)=>`<option value="${i}">Member ${o.r.m.id}</option>`).join('')}</select><div id="axD" class="feq"></div>`;
+    <h5 class="fbh">Detail</h5><select id="axSel">${rows.map((o,i)=>`<option value="${i}">Member ${o.r.m.id}</option>`).join('')}</select><div id="axD" class="feq"></div><div id="axC"></div>`;
   toolDlg('Axial Deformation',body,el=>{ const show=()=>{ const o=rows[+el.querySelector('#axSel').value]; if(!o) return; const r=o.r;
       el.querySelector('#axD').innerHTML=`<div>A = ${fqu('area',r.P.A)}, E = ${fqu('E',r.mat.E)}, L = ${fqu('len',r.L)}, EA = ${fmtNum(o.EA,'e',4)} kN</div>
         <div>σ = N/A = ${fqu('force',o.Ni)} / ${fqu('area',r.P.A)} = <b>${fqu('stress',o.sig)}</b></div>
         <div>δ<sub>N</sub> = N·L/(E·A) = ${fqu('force',o.Ni)}·${fqu('len',r.L)} / ${fmtNum(o.EA,'e',4)} kN = <b>${fqu('disp',o.dM)}</b></div>
         <div>δ<sub>T</sub> = α·ΔT·L = ${fmtNum(o.al,'e',3)}·${fmtNum(o.Tcg,'f',2)} °C·${fqu('len',r.L)} = <b>${fqu('disp',o.dT)}</b></div>
         <div>δ = δ<sub>N</sub> + δ<sub>T</sub> = <b>${fqu('disp',o.dM+o.dT)}</b>; from the displacements: u<sub>j</sub> − u<sub>i</sub> = ${fqu('disp',o.dU)}</div>
-        <div>ε = δ/L = ${fmtNum((o.dM+o.dT)/r.L,'e',4)}${o.Tcg?`; restrained thermal stress part: E·(ε − α·ΔT) = ${fqu('stress',r.mat.E*((o.dM+o.dT)/r.L-o.al*o.Tcg))}`:''}</div>`; };
+        <div>ε = δ/L = ${fmtNum((o.dM+o.dT)/r.L,'e',4)}${o.Tcg?`; restrained thermal stress part: E·(ε − α·ΔT) = ${fqu('stress',r.mat.E*((o.dM+o.dT)/r.L-o.al*o.Tcg))}`:''}</div>`; el.querySelector('#axC').innerHTML=axialCompatHTML(S,r); };
     el.querySelector('#axSel').onchange=show; show(); }); }
 
 /* ---- Deflection by double integration: EI·v″(x) = M(x) along a member (Euler-Bernoulli), v toward the upper fibers, x from node i.
@@ -2586,8 +2628,8 @@ function toolDeflection(){ const S=ensureRes(); if(!S){ msgBox('Deflection\n\nTh
    at the node). EI·v″ = M integrated twice gives EI·v = Σ ΔM⟨⟩²/2 + ΔV⟨⟩³/6 + Δq⟨⟩⁴/24 + Δq′⟨⟩⁵/120 + Σ EI·Δθₕ⟨x−aₕ⟩¹ + C₁x + C₂, with a slope
    jump Δθₕ at each inner hinge. The unknowns come from the support conditions (v = 0 where a support holds the beam across, v′ = 0 at a fixed
    end); when they are not enough (a beam held by the rest of a frame) the analysis displacements at the ends are used. Extra conditions are checks. ---- */
-function beamChain(S,r0){ const d=r0.sg>0?[r0.c,r0.s]:[-r0.c,-r0.s], segs=[r0], used=new Set([r0.m.id]), dir=r=>r.c*d[0]+r.s*d[1]>0;
-  const okm=r=>!r.m.rigid&&Math.abs(r.c*d[1]-r.s*d[0])<1e-7&&Math.abs(r.EI-r0.EI)<=1e-9*r0.EI;
+function beamChain(S,r0,ax){ const d=r0.sg>0?[r0.c,r0.s]:[-r0.c,-r0.s], segs=[r0], used=new Set([r0.m.id]), dir=r=>r.c*d[0]+r.s*d[1]>0;
+  const okm=r=>!r.m.rigid&&Math.abs(r.c*d[1]-r.s*d[0])<1e-7&&(ax||Math.abs(r.EI-r0.EI)<=1e-9*r0.EI);
   const grow=(id,fwd)=>{ for(;;){ const c=S.recs.filter(r=>!used.has(r.m.id)&&(r.m.i===id||r.m.j===id)&&okm(r)); if(c.length!==1) return; const r=c[0]; used.add(r.m.id); fwd?segs.push(r):segs.unshift(r); id=r.m.i===id?r.m.j:r.m.i; } };
   grow(dir(r0)?r0.m.j:r0.m.i,true); grow(dir(r0)?r0.m.i:r0.m.j,false);
   const ids=[dir(segs[0])?segs[0].m.i:segs[0].m.j,...segs.map(r=>dir(r)?r.m.j:r.m.i)], P0=nodeById(ids[0]);
