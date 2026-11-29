@@ -210,7 +210,7 @@ member line: id hi hj rigid shear axial;  6 indices (1-based, 0 = none): materia
 5. ~~Load trains and envelopes~~ (done in session 4), ~~influence-line display of critical train positions~~ (session 5). Load cases and combinations are disabled in Ftool 4.01 free, so they come later as an improvement.
 6. ~~Profile tables~~ (session 5). ~~Girder section, section parameters, mirror/rotate buttons~~ (done in session 4).
 7. ~~Mouse-driven transformations~~ (session 5, from the manual). ~~Transformations in results modes~~ (session 5: in diagram, deformed and influence-line modes the Transform panel opens without leaving the results, clicks select, Maintain topology is forced and Leave original disabled, results are recomputed after each transformation; not in envelope mode, as in Ftool). The animated deformed shape is not in Ftool 4.01 (the manual never mentions it): an improvement for later.
-8. Export Model Screen formats: ~~SVG and DXF~~ (session 5; Solidus's own writers, the content of Ftool's files was not compared). PDF, EPS/PostScript, EMF, CGM, DGN still disabled.
+8. Export Model Screen formats: ~~SVG and DXF~~, ~~PDF, EPS, PostScript, PNG~~ (session 7) (session 5; Solidus's own writers, the content of Ftool's files was not compared). PDF, EPS/PostScript, EMF, CGM, DGN still disabled.
 
 **B. Mechanics of Solids (see `ROADMAP.md` for the full list)**
 1. ~~Free-body diagrams and equilibrium equations with numbers substituted (MecSol 1, item 1)~~ (session 6; checked against hand calculations: simply supported beam with point and uniform loads, inclined roller, and every sum of a mixed frame with springs, hinges, end moments and local linear loads is zero to 1e-12).
@@ -221,5 +221,13 @@ member line: id hi hj rigid shear axial;  6 indices (1-based, 0 = none): materia
 
 **C. Cleanup**
 - ~~Remove `panelInfoOld()`~~ (done).
-- Split `index.html` into modules under `src/` with a small build script that joins them back into `index.html` (commit the built file too).
+- ~~Split `index.html` into modules under `src/`~~ (session 6).
 - Phone-width layout is not a goal (owner's decision, 22 Nov 2026): the app targets desktop browsers. Don't spend time on narrow-screen checks.
+
+**D. Status at the end of session 7 (28 Nov 2026)**: every item in A, B and C is done except EMF, CGM and DGN export; ROADMAP.md has no open boxes. Owner's plan for what comes next, in this order:
+1. **Tutorial** (owner's idea, agreed): one set of steps used twice. (a) In the app: a Help menu (after Tools) with "Getting Started", a guided walkthrough that builds a simply supported beam step by step (draw members, material and section, supports, a load, the N/V/M diagrams, the deformed shape, a point query), with Next/Back buttons, the relevant toolbar button highlighted, and a link to the full guide; it must not change Ftool's own menus. (b) On GitHub: `TUTORIAL.md` with the same steps and screenshots captured from the app (save them under `docs/img/`), plus one short section per Tools calculator saying what it does and which course topic (FGA0154 / FGA0179) it covers. Link it from README, the website and the Help menu.
+2. Gaps in features already built: prescribed support displacements are global, not per load case; `.ftl` keeps only the current case (Ftool's format has no cases); free-body diagrams are disabled on combinations; shear center only for open sections (no closed cells); unit-load method only for node displacements (not points along a member).
+3. New analysis ideas: second-order (P-Δ) analysis next to frame buckling; vibration modes and frequencies; influence lines of displacements.
+4. Polish: review every Tools dialog for clarity; compare once more with Ftool on the owner's `.ftl` files; fix what the owner reports.
+5. Rebuild the profile tables (`PROF_SRC`, now extracted from Ftool.exe) from the manufacturers' published catalogs, since the repository is public.
+6. EMF, CGM and DGN export (low priority).
