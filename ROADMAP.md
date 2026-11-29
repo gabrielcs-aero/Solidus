@@ -94,8 +94,9 @@ Follows the course content in order: stress analysis, theory of elasticity, fail
 
 **4. Deflection of beams**
 - [x] Deflection and slope with values (deformed shape, point queries, Tools > Deflection)
-- [x] Double integration of EI·v'' = M(x), with the boundary conditions shown (singularity functions still to do)
-- [ ] Superposition
+- [x] Double integration of EI·v'' = M(x), with the boundary conditions shown
+- [x] Singularity functions (Macaulay brackets) for a beam made of several members, with hinges (Tools > Deflection by Singularity Functions)
+- [x] Superposition: each load case alone, summed at a point, with the handbook formulas for simply supported beams and cantilevers (Tools > Superposition)
 
 ## Beyond the courses
 

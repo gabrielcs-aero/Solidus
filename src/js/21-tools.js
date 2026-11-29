@@ -266,6 +266,185 @@ function toolDeflection(){ const S=ensureRes(); if(!S){ msgBox('Deflection\n\nTh
       TL.txt(g,`node ${r.m.i}`,X(0),h-8,'#555','left'); TL.txt(g,`node ${r.m.j}`,X(L),h-8,'#555','right'); TL.txt(g,'v(x), scaled',w/2,10,'#555'); };
     el.querySelector('#dfSel').onchange=run; run(); }); }
 
+/* ---- Deflection by singularity functions (Macaulay brackets) on a straight beam: the chosen member and the collinear members that continue it
+   with the same EI (a beam split by nodes). x runs from the beam's left end along d, with the upper fibers on the left of d (Ftool's
+   lower-fiber convention), and v points toward the upper fibers. M(x) = Σ over the nodes a of ΔM·⟨x−a⟩⁰ + ΔV·⟨x−a⟩¹ + Δq·⟨x−a⟩²/2 + Δq′·⟨x−a⟩³/6,
+   with the jumps of M, M′ = V, M″ = q and M‴ taken from the analysis (so they hold the reactions, the loads and the forces of members attached
+   at the node). EI·v″ = M integrated twice gives EI·v = Σ ΔM⟨⟩²/2 + ΔV⟨⟩³/6 + Δq⟨⟩⁴/24 + Δq′⟨⟩⁵/120 + Σ EI·Δθₕ⟨x−aₕ⟩¹ + C₁x + C₂, with a slope
+   jump Δθₕ at each inner hinge. The unknowns come from the support conditions (v = 0 where a support holds the beam across, v′ = 0 at a fixed
+   end); when they are not enough (a beam held by the rest of a frame) the analysis displacements at the ends are used. Extra conditions are checks. ---- */
+function beamChain(S,r0){ const d=r0.sg>0?[r0.c,r0.s]:[-r0.c,-r0.s], segs=[r0], used=new Set([r0.m.id]), dir=r=>r.c*d[0]+r.s*d[1]>0;
+  const okm=r=>!r.m.rigid&&Math.abs(r.c*d[1]-r.s*d[0])<1e-7&&Math.abs(r.EI-r0.EI)<=1e-9*r0.EI;
+  const grow=(id,fwd)=>{ for(;;){ const c=S.recs.filter(r=>!used.has(r.m.id)&&(r.m.i===id||r.m.j===id)&&okm(r)); if(c.length!==1) return; const r=c[0]; used.add(r.m.id); fwd?segs.push(r):segs.unshift(r); id=r.m.i===id?r.m.j:r.m.i; } };
+  grow(dir(r0)?r0.m.j:r0.m.i,true); grow(dir(r0)?r0.m.i:r0.m.j,false);
+  const ids=[dir(segs[0])?segs[0].m.i:segs[0].m.j,...segs.map(r=>dir(r)?r.m.j:r.m.i)], P0=nodeById(ids[0]);
+  const ts=ids.map(id=>{ const n=nodeById(id); return (n.x-P0.x)*d[0]+(n.y-P0.y)*d[1]; });
+  return {d,nrm:[-d[1],d[0]],segs,ids,ts,L:ts[ts.length-1],EI:r0.EI,dir}; }
+function singularBeam(S,ch){ const {segs,ids,ts,nrm,EI,L}=ch, n=ids.length, fact=[1,1,2,6,24,120];
+  const der=(c,k,x)=>c.reduce((a,ci,i)=>i<k?a:a+ci*fact[i]/fact[i-k]*x**(i-k),0);
+  const Dk=(r,k,end)=>{ const f=ch.dir(r), x=(end^(f?0:1))?r.L:0; return (f?1:(-1)**k)*der(memPolys(r).M,k,x); };
+  let ref=1e-12; segs.forEach(r=>{ for(let k=0;k<4;k++) for(const e of [0,1]) ref=Math.max(ref,Math.abs(Dk(r,k,e))*L**k); });
+  const terms=[], jumps=[];   /* M(x) terms {c,p,a,k}: c·⟨x−a⟩^p */
+  for(let k=0;k<n-1;k++){ const J=[0,1,2,3].map(j=>{ const v=Dk(segs[k],j,0)-(k?Dk(segs[k-1],j,1):0); return Math.abs(v)*L**j<1e-9*ref?0:v; });
+    jumps.push(J); J.forEach((v,j)=>{ if(v) terms.push({c:v/fact[j],p:j,a:ts[k],k}); }); }
+  const br=(x,a,p)=>x<a-1e-9*L?0:p===0?1:Math.max(x-a,0)**p;
+  const F=x=>terms.reduce((s,t)=>s+t.c*br(x,t.a,t.p+2)/((t.p+1)*(t.p+2)),0), F1=x=>terms.reduce((s,t)=>s+t.c*br(x,t.a,t.p+1)/(t.p+1),0);
+  const endH=(r,id)=>r.m.i===id?r.m.hi:r.m.hj, hinged=k=>{ const nd=nodeById(ids[k]); return !!nd.hinge||(k>0&&endH(segs[k-1],ids[k]))||(k<n-1&&endH(segs[k],ids[k])); };
+  const hk=[]; for(let k=1;k<n-1;k++) if(hinged(k)) hk.push(k);
+  const at=k=>{ const r=segs[Math.min(k,n-2)], f=ch.dir(r), end=k>Math.min(k,n-2)?1:0, x=(end^(f?0:1))?r.L:0; return {r,x}; };
+  const vA=k=>{ const {r,x}=at(k), u=r.defl(x); return u[0]*nrm[0]+u[1]*nrm[1]; }, thA=k=>{ const {r,x}=at(k); return r.rotAt(x); };
+  const conds=[];
+  for(let k=0;k<n;k++){ const nd=nodeById(ids[k]), sp=nd.sup; if(!sp) continue;
+    const ff=sp.x===1&&sp.y===1&&sp.r===1, th=(ff?0:sp.ang||0)*Math.PI/180, ax=[[Math.cos(th),Math.sin(th)],[-Math.sin(th),Math.cos(th)]], st=[sp.x,sp.y];
+    const on=[0,1].filter(j=>Math.abs(ax[j][0]*nrm[0]+ax[j][1]*nrm[1])>1e-9);
+    if(on.every(j=>st[j]===1)&&!sp.pr) conds.push({q:'v',k,val:0,why:`support at node ${nd.id}`});
+    else if(on.every(j=>st[j]===1||st[j]===2)) conds.push({q:'v',k,val:vA(k),why:`${on.some(j=>st[j]===2)?'spring':'prescribed displacement'} at node ${nd.id} (value from the analysis)`});
+    if((k===0||k===n-1)&&!hinged(k)){ if(sp.r===1&&!sp.pr) conds.push({q:'t',k,val:0,why:`fixed end at node ${nd.id}`});
+      else if(sp.r===1||sp.r===2) conds.push({q:'t',k,val:thA(k),why:`${sp.r===2?'rotational spring':'prescribed rotation'} at node ${nd.id} (value from the analysis)`}); } }
+  const nu=2+hk.length, row=c=>{ const x=ts[c.k]; return c.q==='v'?[x,1,...hk.map(h=>br(x,ts[h],1))]:[1,0,...hk.map(h=>br(x,ts[h],0))]; };
+  const rhs=c=>{ const x=ts[c.k]; return EI*c.val-(c.q==='v'?F(x):F1(x)); };
+  const pick=[], basis=[], sc=[L,1,...hk.map(()=>L)], add=c=>{ if(pick.length>=nu) return false; let w=row(c).map((v,i)=>v/sc[i]); const nn=Math.hypot(...w)||1; w=w.map(v=>v/nn);
+    for(const b of basis){ const p=b.reduce((s,v,i)=>s+v*w[i],0); w=w.map((v,i)=>v-p*b[i]); } const r=Math.hypot(...w); if(r<1e-8) return false; basis.push(w.map(v=>v/r)); pick.push(c); return true; };
+  conds.forEach(c=>{ c.used=add(c); });
+  if(pick.length<nu){ const fb=[{q:'v',k:0},{q:'v',k:n-1},...(hinged(0)?[]:[{q:'t',k:0}]),...(hinged(n-1)?[]:[{q:'t',k:n-1}]),...hk.map(k=>({q:'v',k}))];
+    for(const c of fb){ if(pick.length>=nu) break; if(conds.some(o=>o.q===c.q&&o.k===c.k)) continue; c.val=c.q==='v'?vA(c.k):thA(c.k); c.why=`node ${ids[c.k]}, value from the analysis (the beam is held by the rest of the structure)`; c.fb=true; conds.push(c); c.used=add(c); } }
+  if(pick.length<nu) return {err:'The supports do not fix this beam: the constants of integration cannot be found.'};
+  const A=pick.map(c=>[...row(c),rhs(c)]); for(let i=0;i<nu;i++){ let p=i; for(let r=i+1;r<nu;r++) if(Math.abs(A[r][i])>Math.abs(A[p][i])) p=r; [A[i],A[p]]=[A[p],A[i]];
+    for(let r=0;r<nu;r++){ if(r===i) continue; const f=A[r][i]/A[i][i]; for(let c=i;c<=nu;c++) A[r][c]-=f*A[i][c]; } }
+  const X=A.map((r,i)=>r[nu]/r[i]), Es=Math.max(...ts.map(x=>Math.abs(F(x))),...conds.map(c=>Math.abs(EI*c.val)),1e-30), cl=(v,t)=>Math.abs(v)<1e-10*t?0:v;
+  const C1=cl(X[0],Es/L), C2=cl(X[1],Es), H=X.slice(2).map(h=>cl(h,Es/L));
+  const v=x=>(F(x)+C1*x+C2+H.reduce((s,h,i)=>s+h*br(x,ts[hk[i]],1),0))/EI, th=x=>(F1(x)+C1+H.reduce((s,h,i)=>s+h*br(x,ts[hk[i]],0),0))/EI;
+  return {terms,jumps,conds,pick,hk,C1,C2,H,v,th,vA,thA,F,F1,ref}; }
+function toolSingular(){ const S=ensureRes(); if(!S){ msgBox('Singularity Functions\n\nThe model must be analyzed first (it is unstable or incomplete).'); return; }
+  if(M.opt.truss){ msgBox('Singularity Functions\n\nIn truss mode the members carry no bending, so there is no beam deflection to integrate.'); return; }
+  const sel=ui.sel&&ui.sel.t==='m'&&ui.sel.ids.size?[...ui.sel.ids][0]:null, pre=sel&&S.rm.get(sel)?sel:ui.pq&&S.rm.get(ui.pq.mid)?ui.pq.mid:(ui.fbd&&ui.fbd.t==='m'?ui.fbd.id:S.recs[0].m.id);
+  const body=`<label class="ck">Beam through member <select id="sfSel">${S.recs.map(r=>`<option value="${r.m.id}"${r.m.id===pre?' selected':''}>${r.m.id} (node ${r.m.i} → ${r.m.j})</option>`).join('')}</select></label><div id="sfOut"></div><canvas id="sfCv" style="width:100%;height:210px;display:block;margin-top:6px"></canvas>`;
+  toolDlg('Deflection by Singularity Functions',body,el=>{ const run=()=>{ const r0=S.rm.get(+el.querySelector('#sfSel').value); if(!r0) return;
+      const ch=beamChain(S,r0), R=singularBeam(S,ch), out=el.querySelector('#sfOut'), EI=ch.EI, L=ch.L, n=ch.ids.length;
+      const head=`<p style="margin:4px 0">Beam: nodes ${ch.ids.join(' – ')} (members ${ch.segs.map(r=>r.m.id).join(', ')}), L = ${fqu('len',L)}, EI = ${fmtNum(EI,'e',4)} kN·m². The collinear members with the same EI that continue member ${r0.m.id} form the beam.</p>`;
+      if(R.err){ out.innerHTML=head+`<p class="tnote">${R.err}</p>`; return; }
+      const SUP='⁰¹²³⁴⁵', nb=v=>Number(Math.abs(v).toPrecision(4)).toString(), ps=a=>Number(a.toPrecision(6)).toString();
+      const bt=(a,p)=>Math.abs(a)<1e-9*L?(p===0?'':p===1?'x':'x'+SUP[p]):`⟨x − ${ps(a)}⟩${p===1?'':SUP[p]}`;
+      const sum=ts=>{ const s=ts.filter(t=>t.c).map((t,i)=>{ const b=bt(t.a,t.p), c=nb(t.c); return (i?(t.c<0?' − ':' + '):(t.c<0?'−':''))+(b?(c==='1'?b:`${c}·${b}`):c); }).join(''); return s||'0'; };
+      const T=R.terms, Vt=T.filter(t=>t.p>0).map(t=>({c:t.c*t.p,p:t.p-1,a:t.a})), I1=T.map(t=>({c:t.c/(t.p+1),p:t.p+1,a:t.a})), I2=T.map(t=>({c:t.c/((t.p+1)*(t.p+2)),p:t.p+2,a:t.a}));
+      const hn=k=>`EI·Δθ<sub>${ch.ids[k]}</sub>`, hs=(p)=>R.hk.map(k=>` + ${hn(k)}·${bt(ch.ts[k],p)||'1'}`).join('');
+      const fm=v=>fqu('disp',v), fr=v=>`${fmtNum(toD('rot',v),'e',3)} ${U('rot')}`;
+      /* where each node's jumps come from */
+      const why=k=>{ const id=ch.ids[k], nd=nodeById(id), w=[], J=R.jumps[k]||[0,0,0,0], kk=S.idx.get(id), ld=item('nodal',nd.load);
+        if(J[0]||J[1]){ if(nd.sup&&[0,1,2].some(j=>S.hasR(3*kk+j)&&Math.abs(S.R[3*kk+j])>1e-9*R.ref/Math.max(L,1))) w.push('support reaction');
+          if(ld&&(ld.fx||ld.fy||ld.mz)) w.push(`nodal load ${ld.name}`);
+          const oth=S.recs.filter(r=>(r.m.i===id||r.m.j===id)&&!ch.segs.includes(r)).map(r=>r.m.id); if(oth.length) w.push(`member${oth.length>1?'s':''} ${oth.join(', ')} attached`);
+          const em=ch.segs.filter(r=>(r.m.i===id||r.m.j===id)&&item('endm',r.m.ld.e)); if(em.length) w.push('member end moment'); }
+        if(J[2]||J[3]) w.push(k===0?'distributed load':'change of the distributed load'); return w.join(', ')||'—'; };
+      const jrows=R.jumps.map((J,k)=>J.some(v=>v)?`<tr><td>${ch.ids[k]}</td><td>${ps(ch.ts[k])}</td><td>${J[1]?nb(J[1])*(J[1]<0?-1:1):''}</td><td>${J[0]?nb(J[0])*(J[0]<0?-1:1):''}</td><td>${J[2]||J[3]?`${nb(J[2])*(J[2]<0?-1:1)}${J[3]?`, ${nb(J[3])*(J[3]<0?-1:1)}`:''}`:''}</td><td style="text-align:left;white-space:normal">${why(k)}</td></tr>`:'').join('');
+      const uk=['C₁','C₂',...R.hk.map(hn)], rowTxt=c=>{ const x=ch.ts[c.k], cf=c.q==='v'?[x,1,...R.hk.map(h=>Math.max(x-ch.ts[h],0)*(x>=ch.ts[h]-1e-9*L?1:0))]:[1,0,...R.hk.map(h=>x>=ch.ts[h]-1e-9*L?1:0)];
+        const s=cf.map((v,i)=>[v,uk[i]]).filter(([v])=>Math.abs(v)>1e-12).map(([v,u],i)=>(i?(v<0?' − ':' + '):(v<0?'−':''))+(Math.abs(v-1)<1e-12||Math.abs(v+1)<1e-12?u:`${nb(v)}·${u}`)).join(''); return s||'0'; };
+      const cText=c=>{ const x=ch.ts[c.k], q=c.q==='v'?'v':'v′', ev=c.q==='v'?R.F(x):R.F1(x), rh=EI*c.val-ev;
+        return `<div>${q}(${ps(x)}) = ${c.q==='v'?fm(c.val):fr(c.val)} (${c.why}): ${fmtNum(ev,'e',4)} + ${rowTxt(c)} = ${fmtNum(EI*c.val,'e',4)} → ${rowTxt(c)} = ${fmtNum(rh,'e',4)}</div>`; };
+      const chk=R.conds.filter(c=>!c.used).map(c=>{ const x=ch.ts[c.k], got=c.q==='v'?R.v(x):R.th(x), ok=Math.abs(got-c.val)<=1e-6*Math.max(Math.abs(c.val),...ch.ts.map((t,k)=>Math.abs(R.vA(k))),1e-12)*(c.q==='v'?1:1/Math.max(L,1e-9));
+        return `<div>${c.q==='v'?'v':'v′'}(${ps(x)}) = ${c.q==='v'?fm(got):fr(got)} (${c.why}) ${ok?'✓':'≠ '+(c.q==='v'?fm(c.val):fr(c.val))}</div>`; }).join('');
+      let xm=0, vm=0; for(let k=0;k<=800;k++){ const x=L*k/800, vv=R.v(x); if(Math.abs(vv)>Math.abs(vm)){ vm=vv; xm=x; } }
+      const vr=Math.abs(vm)||1e-30, tr=Math.max(...ch.ts.map(x=>Math.abs(R.th(x))),1e-30), zc=(v,t)=>Math.abs(v)<1e-9*t?0:v;
+      const nrows=ch.ids.map((id,k)=>`<tr><td>${id}</td><td>${fq('len',ch.ts[k])}</td><td>${fq('disp',zc(R.v(ch.ts[k]),vr))}</td><td>${fq('disp',zc(R.vA(k),vr))}</td><td>${fmtNum(toD('rot',zc(R.th(ch.ts[k]),tr)),'e',3)}</td><td>${fmtNum(toD('rot',zc(R.thA(k),tr)),'e',3)}</td></tr>`).join('');
+      const sh=ch.segs.some(r=>r.phi>1e-9);
+      out.innerHTML=head+`<h5 class="fbh">Jumps at the nodes (from the analysis; kN, m)</h5><table class="mt fbt"><tr><th>Node</th><th>a</th><th>ΔV</th><th>ΔM</th><th>Δq, Δq′</th><th style="text-align:left">Comes from</th></tr>${jrows}</table>
+        <div class="feq"><div>V(x) = ${sum(Vt)}</div><div>EI·v″(x) = M(x) = ${sum(T)}</div>
+        <div>EI·v′(x) = ${sum(I1)}${hs(0)} + C₁</div><div>EI·v(x) = ${sum(I2)}${hs(1)} + C₁·x + C₂</div></div>
+        <p class="tnote">⟨x − a⟩ⁿ is zero for x &lt; a and (x − a)ⁿ for x ≥ a; it integrates to ⟨x − a⟩ⁿ⁺¹/(n + 1). Coefficients in kN and m, x in m from node ${ch.ids[0]}; v toward the upper fibers, M positive with the lower fibers in tension.${R.hk.length?` A hinge lets the slope jump: the term EI·Δθ·⟨x − a⟩ adds one unknown per hinge.`:''}</p>
+        <h5 class="fbh">Boundary conditions</h5><div class="feq">${R.pick.map(cText).join('')}</div>
+        <div class="feq"><div>C₁ = ${fmtNum(R.C1,'e',4)} kN·m², C₂ = ${fmtNum(R.C2,'e',4)} kN·m³${R.H.map((h,i)=>`, ${hn(R.hk[i])} = ${fmtNum(h,'e',4)} kN·m² → Δθ = ${fr(h/EI)}`).join('')}</div></div>
+        ${chk?`<h5 class="fbh">Other conditions (checks)</h5><div class="feq">${chk}</div>`:''}
+        <table class="mt"><tr><th>Node</th><th>x (${U('len')})</th><th>v (${U('disp')})</th><th>analysis</th><th>v′ (${U('rot')})</th><th>analysis</th></tr>${nrows}</table>
+        <p style="margin:4px 0">Largest deflection: <b>${fm(vm)}</b> at x = ${fqu('len',xm)}.</p>
+        <p class="tnote">The analysis columns are the displacements across the beam from the stiffness solution${sh?'; it includes shear deformation (Timoshenko), which EI·v″ = M leaves out, so they differ slightly':''}.</p>`;
+      const [g,w,h]=TL.cv(el,'sfCv'), N=400, ys=[...Array(N+1)].map((_,k)=>R.v(L*k/N)), mx=Math.max(...ys.map(Math.abs),1e-30), Xp=x=>24+x/L*(w-48), Yp=y=>h/2-y/mx*(h/2-28);
+      g.strokeStyle='#666600'; g.lineWidth=2; g.beginPath(); g.moveTo(Xp(0),h/2); g.lineTo(Xp(L),h/2); g.stroke();
+      ch.ids.forEach((id,k)=>{ const x=Xp(ch.ts[k]), nd=nodeById(id); g.strokeStyle='#999'; g.lineWidth=1; g.beginPath(); g.moveTo(x,h/2-4); g.lineTo(x,h/2+4); g.stroke();
+        if(nd.sup){ g.strokeStyle='#0000C0'; g.beginPath(); g.moveTo(x,h/2); g.lineTo(x-6,h/2+10); g.lineTo(x+6,h/2+10); g.closePath(); g.stroke(); }
+        if(R.hk.includes(k)){ g.fillStyle='#fff'; g.strokeStyle='#000'; g.beginPath(); g.arc(x,Yp(R.v(ch.ts[k])),3.5,0,7); g.fill(); g.stroke(); }
+        TL.txt(g,`${id}`,x,h-8,'#555'); });
+      g.strokeStyle='#0000FF'; g.lineWidth=1.5; g.beginPath(); ys.forEach((y,k)=>k?g.lineTo(Xp(L*k/N),Yp(y)):g.moveTo(Xp(0),Yp(y))); g.stroke();
+      g.fillStyle='#D00000'; g.beginPath(); g.arc(Xp(xm),Yp(vm),3.5,0,7); g.fill(); TL.txt(g,fm(vm),Xp(xm),Yp(vm)+(vm>0?-10:12),'#D00000'); TL.txt(g,'v(x), scaled; node numbers below',w/2,10,'#555'); };
+    el.querySelector('#sfSel').onchange=run; run(); }); }
+
+/* ---- Superposition: the model's loads split into elementary cases (each nodal force, each nodal moment, each distributed, end-moment or
+   thermal load item, the prescribed displacements), each analyzed alone; at a chosen point the displacements and internal forces of the cases
+   add up to those of all loads together (linear elastic structure, small displacements). For a single straight beam that is simply supported
+   or a cantilever, each case with a standard load also gets its handbook formula (v toward the upper fibers, F and q toward the upper fibers,
+   C counterclockwise; x from the beam's left end):
+   simply supported: F at a: v = F·b·x·(L² − b² − x²)/(6EI·L) for x ≤ a (b = L − a), mirrored for x > a; q on the whole span: v = q·x·(L³ − 2L·x² + x³)/(24EI);
+     C at a: v = C·x·(x² + 3b² − L²)/(6EI·L) for x ≤ a, v = −C·(L − x)·((L − x)² + 3a² − L²)/(6EI·L) for x > a.
+   cantilever fixed at x = 0: F at a: v = F·x²·(3a − x)/(6EI) for x ≤ a, F·a²·(3x − a)/(6EI) for x > a; q: v = q·x²·(6L² − 4L·x + x²)/(24EI);
+     C at a: v = C·x²/(2EI) for x ≤ a, C·a·(2x − a)/(2EI) for x > a. Fixed at x = L: the same with x → L − x, a → L − a and C → −C. ---- */
+function superCases(Md){ const base=JSON.parse(JSON.stringify(Md)), out=[], clr=m=>{ m.nodes.forEach(n=>{ n.load=null; if(n.sup) n.sup.pr=false; }); m.members.forEach(r=>{ r.ld={u:null,l:null,t:null,e:null}; }); return m; };
+  const mk=(lab,f,info)=>{ const c=clr(JSON.parse(JSON.stringify(base))); f(c); out.push({lab,Md:c,info}); };
+  for(const n of Md.nodes){ const ld=Md.lists.nodal.find(x=>x.id===n.load); if(!ld) continue;
+    if(ld.fx||ld.fy) mk(`Force ${ld.name} at node ${n.id}`,c=>{ c.lists.nodal.push({id:'sup_f',name:ld.name,fx:ld.fx||0,fy:ld.fy||0,mz:0}); c.nodes.find(o=>o.id===n.id).load='sup_f'; },{t:'F',node:n.id,fx:ld.fx||0,fy:ld.fy||0});
+    if(ld.mz) mk(`Moment ${ld.name} at node ${n.id}`,c=>{ c.lists.nodal.push({id:'sup_m',name:ld.name,fx:0,fy:0,mz:ld.mz}); c.nodes.find(o=>o.id===n.id).load='sup_m'; },{t:'C',node:n.id,mz:ld.mz}); }
+  for(const [k,nm] of [['u','Uniform load'],['l','Linear load'],['e','End moments'],['t','Thermal load']]){ const groups=new Map();
+    Md.members.forEach(m=>{ const id=m.ld[k]; if(id!=null){ if(!groups.has(id)) groups.set(id,[]); groups.get(id).push(m.id); } });
+    for(const [id,ms] of groups){ const it=Md.lists[{u:'unif',l:'lin',e:'endm',t:'therm'}[k]].find(x=>x.id===id); if(!it) continue;
+      mk(`${nm} ${it.name} (member${ms.length>1?'s':''} ${ms.join(', ')})`,c=>{ c.members.forEach(m=>{ if(ms.includes(m.id)) m.ld[k]=id; }); },{t:k,item:it,ms}); } }
+  if(Md.nodes.some(n=>n.sup&&n.sup.pr&&(n.sup.dx||n.sup.dy||n.sup.rz))) mk('Prescribed displacements',c=>{ c.nodes.forEach((n,i)=>{ if(n.sup&&Md.nodes[i].sup) n.sup.pr=Md.nodes[i].sup.pr; }); },{t:'pr'});
+  return out; }
+/* Handbook formula of one case for the beam `ch` (all members of the model in one straight beam), or null */
+function superFormula(S,ch,cs,x){ if(!ch||ch.segs.length!==S.recs.length) return null; const n=ch.ids.length, L=ch.L, EI=ch.EI, nrm=ch.nrm;
+  const sp=k=>nodeById(ch.ids[k]).sup, supd=ch.ids.map((id,k)=>!!sp(k)); if(ch.ids.some((id,k)=>nodeById(id).hinge)||ch.segs.some(r=>r.m.hi||r.m.hj)) return null;
+  const full=s=>s&&s.x===1&&s.y===1&&s.r===1&&!s.pr, holds=s=>{ if(!s||s.pr||s.r===2||s.x===2||s.y===2) return false; const th=((s.x===1&&s.y===1&&s.r===1)?0:s.ang||0)*Math.PI/180, ax=[[Math.cos(th),Math.sin(th)],[-Math.sin(th),Math.cos(th)]];
+    return [0,1].filter(j=>Math.abs(ax[j][0]*nrm[0]+ax[j][1]*nrm[1])>1e-9).every(j=>[s.x,s.y][j]===1); };
+  let kind=null, flip=false; const inner=supd.slice(1,-1).some(Boolean);
+  if(!inner&&supd[0]&&supd[n-1]&&holds(sp(0))&&holds(sp(n-1))&&sp(0).r!==1&&sp(n-1).r!==1) kind='ss';
+  else if(!inner&&supd[0]!==supd[n-1]){ const k=supd[0]?0:n-1; if(full(sp(k))){ kind='cant'; flip=k===n-1; } }
+  if(!kind) return null; const t=ch.ts, X=flip?L-x:x, I=cs.info, tx=v=>Number(v.toPrecision(4));
+  let a=null, F=null, C=null, q=null;
+  if(I.t==='F'){ const k=ch.ids.indexOf(I.node); if(k<0) return null; a=flip?L-t[k]:t[k]; F=I.fx*nrm[0]+I.fy*nrm[1]; }
+  else if(I.t==='C'){ const k=ch.ids.indexOf(I.node); if(k<0) return null; a=flip?L-t[k]:t[k]; C=flip?-I.mz:I.mz; }
+  else if(I.t==='u'){ if(I.ms.length!==ch.segs.length) return null; const it=I.item; 
+    const vals=ch.segs.map(r=>{ const qx=it.qx||0, qy=it.qy||0; return it.dir==='local'?qy*(ch.dir(r)?1:-1):qx*nrm[0]+qy*nrm[1]; }); if(vals.some(v=>Math.abs(v-vals[0])>1e-12*Math.max(1,Math.abs(vals[0])))) return null; q=vals[0]; }
+  else return null;
+  let f, v;
+  if(kind==='ss'){ const b=L-a;
+    if(F!=null){ f=X<=a?'F·b·x·(L² − b² − x²)/(6EI·L)':'F·a·(L − x)·(L² − a² − (L − x)²)/(6EI·L)'; v=X<=a?F*b*X*(L*L-b*b-X*X)/(6*EI*L):F*a*(L-X)*(L*L-a*a-(L-X)**2)/(6*EI*L); }
+    else if(C!=null){ f=X<=a?'C·x·(x² + 3b² − L²)/(6EI·L)':'−C·(L − x)·((L − x)² + 3a² − L²)/(6EI·L)'; v=X<=a?C*X*(X*X+3*b*b-L*L)/(6*EI*L):-C*(L-X)*((L-X)**2+3*a*a-L*L)/(6*EI*L); }
+    else { f='q·x·(L³ − 2L·x² + x³)/(24EI)'; v=q*X*(L**3-2*L*X*X+X**3)/(24*EI); } }
+  else { if(F!=null){ f=X<=a?'F·x²·(3a − x)/(6EI)':'F·a²·(3x − a)/(6EI)'; v=X<=a?F*X*X*(3*a-X)/(6*EI):F*a*a*(3*X-a)/(6*EI); }
+    else if(C!=null){ f=X<=a?'C·x²/(2EI)':'C·a·(2x − a)/(2EI)'; v=X<=a?C*X*X/(2*EI):C*a*(2*X-a)/(2*EI); }
+    else { f='q·x²·(6L² − 4L·x + x²)/(24EI)'; v=q*X*X*(6*L*L-4*L*X+X*X)/(24*EI); } }
+  const vars=[F!=null?`F = ${tx(F)} kN`:C!=null?`C = ${tx(C)} kN·m`:`q = ${tx(q)} kN/m`,...(a!=null?[`a = ${tx(a)}`]:[]),...(kind==='ss'&&a!=null?[`b = ${tx(L-a)}`]:[]),`x = ${tx(X)}`,`L = ${tx(L)} m`];
+  return {kind:kind==='ss'?'simply supported':`cantilever fixed at node ${ch.ids[flip?n-1:0]}`,f,vars,v}; }
+function toolSuperpose(){ const S=ensureRes(); if(!S){ msgBox('Superposition\n\nThe model must be analyzed first (it is unstable or incomplete).'); return; }
+  const cases=superCases(M).map(c=>({...c,S:analyze(c.Md)})); if(!cases.length){ msgBox('Superposition\n\nThe model has no loads.'); return; }
+  const sel=ui.sel&&ui.sel.t==='m'&&ui.sel.ids.size?[...ui.sel.ids][0]:null, pre=ui.pq&&S.rm.get(ui.pq.mid)?ui.pq.mid:sel&&S.rm.get(sel)?sel:S.recs[0].m.id, x0=ui.pq&&ui.pq.mid===pre?ui.pq.x:S.rm.get(pre).L/2;
+  const body=`<div><label class="ck" style="display:inline-flex">Member <select id="spSel">${S.recs.map(r=>`<option value="${r.m.id}"${r.m.id===pre?' selected':''}>${r.m.id} (node ${r.m.i} → ${r.m.j})</option>`).join('')}</select></label> ${TL.inp('x','x',fmtNum(toD('len',x0),'f',3),U('len'))}</div><div id="spOut"></div><canvas id="spCv" style="width:100%;height:220px;display:block;margin-top:6px"></canvas>`;
+  toolDlg('Superposition',body,el=>{ const run=()=>{ const mid=+el.querySelector('#spSel').value, r=S.rm.get(mid); if(!r) return; const x=Math.min(Math.max(TL.read(el,'x','len'),0),r.L);
+      const pick=(SS)=>{ const m=SS.ok&&SS.rm.get(mid); if(!m) return null; const u=m.defl(x); return [u[0],u[1],m.rotAt(x),m.val('N',x),m.val('V',x),m.val('M',x)]; };
+      const tot=pick(S), rows=cases.map(c=>({c,v:pick(c.S)})), bad=rows.filter(o=>!o.v);
+      const sum=tot.map((_,j)=>rows.reduce((s,o)=>s+(o.v?o.v[j]:0),0)), cats=['disp','disp',null,'force','force','moment'];
+      const ref=tot.map((_,j)=>Math.max(...rows.map(o=>o.v?Math.abs(o.v[j]):0),Math.abs(tot[j]),1e-30)), z=(v,j)=>Math.abs(v)<1e-9*ref[j]?0:v;
+      const cell=(v,j)=>cats[j]?fq(cats[j],z(v,j)):fmtNum(toD('rot',z(v,j)),'e',3);
+      const ch=beamChain(S,r), xc=(()=>{ const f=ch.dir(r), k=ch.segs.indexOf(r); return ch.ts[k]+(f?x:r.L-x); })(), nrm=ch.nrm;
+      const fr=rows.map(o=>o.v?superFormula(S,ch,o.c,xc):null), anyF=fr.some(Boolean);
+      const vT=o=>o[0]*nrm[0]+o[1]*nrm[1];
+      const th=`<tr><th>Load case</th><th>Dx</th><th>Dy</th><th>Rz</th><th>N</th><th>V</th><th>M</th>${anyF?'<th style="text-align:left">Handbook formula (v across the beam)</th>':''}</tr>`;
+      const tr=rows.map((o,i)=>`<tr><td style="white-space:normal">${esc(o.c.lab)}</td>${o.v?o.v.map(cell).map(s=>`<td>${s}</td>`).join(''):'<td colspan="6">unstable alone</td>'}${anyF?`<td style="text-align:left;white-space:normal">${fr[i]?`v = ${fr[i].f} = <b>${fq('disp',fr[i].v)}</b> <span class="tu">(${fr[i].vars.join(', ')}; analysis ${fq('disp',z(vT(o.v),0))})</span>`:'—'}</td>`:''}</tr>`).join('');
+      const ok=tot.every((v,j)=>Math.abs(sum[j]-v)<=1e-6*ref[j]);
+      el.querySelector('#spOut').innerHTML=`<p style="margin:4px 0">Point: member ${mid} at x = ${fqu('len',x)} from node ${r.m.i}. Each load case is analyzed alone; for a linear elastic structure the results of all loads together are the sum of the cases.</p>
+        <table class="mt fbt">${th}${tr}<tr><td><b>Sum of the cases</b></td>${sum.map((v,j)=>`<td><b>${cell(v,j)}</b></td>`).join('')}${anyF?'<td></td>':''}</tr>
+        <tr><td><b>All loads together</b></td>${tot.map((v,j)=>`<td><b>${cell(v,j)}</b></td>`).join('')}${anyF?'<td></td>':''}</tr></table>
+        <p style="margin:4px 0">${ok?'The sum of the cases equals the result of all loads together ✓':'The sum differs from the result of all loads together.'} Units: ${U('disp')}, ${U('rot')}, ${U('force')}, ${U('moment')}; Dx, Dy in global axes, Rz counterclockwise, N, V, M in Ftool's convention.</p>
+        ${anyF?`<p class="tnote">Handbook formulas: v toward the upper fibers (up for a horizontal beam), F and q toward the upper fibers, C counterclockwise, x from node ${ch.ids[0]}. EI = ${fmtNum(ch.EI,'e',4)} kN·m²; lengths in m.${ch.segs.some(m=>m.phi>1e-9)?' The analysis includes shear deformation, which the formulas leave out.':''}</p>`:''}
+        ${bad.length?`<p class="tnote">Some cases cannot be analyzed alone (the structure needs the other loads only for a mechanism that does not exist; check the supports).</p>`:''}`;
+      /* deflection across the beam for each case and the total */
+      const [g,w,h]=TL.cv(el,'spCv'), L=ch.L, N=160, curve=SS=>{ if(!SS.ok) return null; const ys=[]; for(let k=0;k<=N;k++){ const t=L*k/N; let j=ch.ts.findIndex((a,i)=>i<ch.ts.length-1&&t<=ch.ts[i+1]+1e-12); if(j<0) j=ch.segs.length-1; const m=SS.rm.get(ch.segs[j].m.id), f=ch.dir(ch.segs[j]), lx=f?t-ch.ts[j]:m.L-(t-ch.ts[j]), u=m.defl(Math.min(Math.max(lx,0),m.L)); ys.push(u[0]*nrm[0]+u[1]*nrm[1]); } return ys; };
+      const all=[{lab:'All loads',ys:curve(S),col:'#000',lw:2.2},...cases.map((c,i)=>({lab:c.lab,ys:curve(c.S),col:['#0000FF','#D00000','#008000','#B000B0','#C07000','#008080','#606060'][i%7],lw:1.3}))].filter(o=>o.ys);
+      const mx=Math.max(...all.flatMap(o=>o.ys.map(Math.abs)),1e-30), Xp=t=>24+t/L*(w-220), Yp=y=>h/2-y/mx*(h/2-20);
+      g.strokeStyle='#666600'; g.lineWidth=2; g.beginPath(); g.moveTo(Xp(0),h/2); g.lineTo(Xp(L),h/2); g.stroke();
+      all.forEach((o,i)=>{ g.strokeStyle=o.col; g.lineWidth=o.lw; g.setLineDash(i?[5,3]:[]); g.beginPath(); o.ys.forEach((y,k)=>k?g.lineTo(Xp(L*k/N),Yp(y)):g.moveTo(Xp(0),Yp(y))); g.stroke(); g.setLineDash([]);
+        g.fillStyle=o.col; g.fillRect(w-188,10+i*15,14,3); TL.txt(g,o.lab.length>30?o.lab.slice(0,29)+'…':o.lab,w-170,12+i*15,o.col,'left'); });
+      g.fillStyle='#D00000'; g.beginPath(); g.arc(Xp(xc),h/2,3,0,7); g.fill(); TL.txt(g,`deflection across the beam (nodes ${ch.ids[0]}–${ch.ids[ch.ids.length-1]}), scaled`,Xp(L/2),h-8,'#555'); };
+    el.querySelector('#spSel').onchange=()=>{ const r=S.rm.get(+el.querySelector('#spSel').value); el.querySelector('[data-k="x"]').value=fmtNum(toD('len',r.L/2),'f',3); run(); };
+    el.querySelector('[data-k="x"]').oninput=run; run(); }); }
+
 /* ---- Euler buckling of each compressed member: Pcr = π²·E·I/(K·L)², r = √(I/A), slenderness λ = K·L/r, σcr = Pcr/A, safety n = Pcr/|N|.
    K (effective-length factor) per member: 1 pinned-pinned, 0.5 fixed-fixed, 0.7 fixed-pinned, 2 cantilever; the default guess comes from the
    member's end conditions (a rotation-fixed support or a rigid joint counts as fixed, a hinge or a free node as pinned). Only the in-plane
