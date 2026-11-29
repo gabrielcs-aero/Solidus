@@ -501,6 +501,89 @@ function toolBuckling(){ const S=ensureRes(); if(!S){ msgBox('Euler Buckling\n\n
       el.querySelector('#bkT').innerHTML=`<tr><th>Member</th><th>N (${U('force')})</th><th>L</th><th>K</th><th>λ = KL/r</th><th>Pcr (${U('force')})</th><th>σcr (${U('stress')})</th><th>n = Pcr/|N|</th></tr>`+rows.map(o=>`<tr><td>${o.r.m.id}</td><td class="${o.N<-1e-9?'tC':''}">${fq('force',o.N)}</td><td>${fqu('len',o.r.L)}</td><td><input data-bk="${o.r.m.id}" value="${o.k}" style="width:42px"></td><td>${fmtNum(o.lam,'f',1)}</td><td>${fq('force',o.Pcr)}</td><td>${fq('stress',o.sc)}</td><td class="${o.n<1?'tT':''}"><b>${isFinite(o.n)?fmtNum(o.n,'f',2):'— (tension)'}</b></td></tr>`).join(''); };
     el.addEventListener('change',e=>{ const id=e.target.dataset.bk; if(id==null) return; const v=pnum(e.target.value); if(v>0){ K[+id]=v; run(); } }); run(); }); }
 
+/* ---- Linear buckling of the whole frame: (K + λ·Kg)·φ = 0. K is the elastic stiffness, Kg the geometric stiffness built from the axial
+   forces N of the current loads (consistent cubic form, N/l·[6/5, l/10, 2l²/15, −l²/30] on the transverse terms); λ multiplies every load.
+   Compressed members are split into sub-elements so the member's own buckling is caught (8 while there are at most 12 of them: error below 0.05 %); a released end gets its
+   own rotation DOF so the problem stays linear in λ. Supports as in the analysis (inclined axes, springs). Reduced to the standard symmetric
+   problem with the Cholesky factor of K (A = L⁻¹(−Kg)L⁻ᵀ, μ = 1/λ) and solved by Householder tridiagonalization and implicit QL (symEig). ---- */
+function symEig(A0){ /* symmetric eigenproblem: Householder tridiagonalization + implicit QL (tred2/tql2 as in the public-domain JAMA library) */
+  const n=A0.length, V=A0.map(r=>Float64Array.from(r)), d=new Float64Array(n), e=new Float64Array(n);
+  for(let j=0;j<n;j++) d[j]=V[n-1][j];
+  for(let i=n-1;i>0;i--){ let scale=0, h=0; for(let k=0;k<i;k++) scale+=Math.abs(d[k]);
+    if(scale===0){ e[i]=d[i-1]; for(let j=0;j<i;j++){ d[j]=V[i-1][j]; V[i][j]=0; V[j][i]=0; } }
+    else { for(let k=0;k<i;k++){ d[k]/=scale; h+=d[k]*d[k]; } let f=d[i-1], g=Math.sqrt(h); if(f>0) g=-g; e[i]=scale*g; h-=f*g; d[i-1]=f-g; for(let j=0;j<i;j++) e[j]=0;
+      for(let j=0;j<i;j++){ f=d[j]; V[j][i]=f; g=e[j]+V[j][j]*f; for(let k=j+1;k<=i-1;k++){ g+=V[k][j]*d[k]; e[k]+=V[k][j]*f; } e[j]=g; }
+      f=0; for(let j=0;j<i;j++){ e[j]/=h; f+=e[j]*d[j]; } const hh=f/(h+h); for(let j=0;j<i;j++) e[j]-=hh*d[j];
+      for(let j=0;j<i;j++){ f=d[j]; g=e[j]; for(let k=j;k<=i-1;k++) V[k][j]-=(f*e[k]+g*d[k]); d[j]=V[i-1][j]; V[i][j]=0; } }
+    d[i]=h; }
+  for(let i=0;i<n-1;i++){ V[n-1][i]=V[i][i]; V[i][i]=1; const h=d[i+1];
+    if(h!==0){ for(let k=0;k<=i;k++) d[k]=V[k][i+1]/h; for(let j=0;j<=i;j++){ let g=0; for(let k=0;k<=i;k++) g+=V[k][i+1]*V[k][j]; for(let k=0;k<=i;k++) V[k][j]-=g*d[k]; } }
+    for(let k=0;k<=i;k++) V[k][i+1]=0; }
+  for(let j=0;j<n;j++){ d[j]=V[n-1][j]; V[n-1][j]=0; } V[n-1][n-1]=1; e[0]=0;
+  for(let i=1;i<n;i++) e[i-1]=e[i]; e[n-1]=0;
+  let f=0, tst1=0; const eps=2**-52;
+  for(let l=0;l<n;l++){ tst1=Math.max(tst1,Math.abs(d[l])+Math.abs(e[l])); let m=l; while(m<n){ if(Math.abs(e[m])<=eps*tst1) break; m++; }
+    if(m>l){ let it=0; do { if(++it>60) break; let g=d[l], p=(d[l+1]-g)/(2*e[l]), r=Math.hypot(p,1); if(p<0) r=-r;
+        d[l]=e[l]/(p+r); d[l+1]=e[l]*(p+r); const dl1=d[l+1]; let h=g-d[l]; for(let i=l+2;i<n;i++) d[i]-=h; f+=h;
+        p=d[m]; let c=1, c2=c, c3=c; const el1=e[l+1]; let s=0, s2=0;
+        for(let i=m-1;i>=l;i--){ c3=c2; c2=c; s2=s; g=c*e[i]; h=c*p; r=Math.hypot(p,e[i]); e[i+1]=s*r; s=e[i]/r; c=p/r; p=c*d[i]-s*g; d[i+1]=h+s*(c*g+s*d[i]);
+          for(let k=0;k<n;k++){ const vk=V[k]; h=vk[i+1]; vk[i+1]=s*vk[i]+c*h; vk[i]=c*vk[i]-s*h; } }
+        p=-s*s2*c3*el1*e[l]/dl1; e[l]=s*p; d[l]=c*p; } while(Math.abs(e[l])>eps*tst1); }
+    d[l]+=f; e[l]=0; }
+  return {val:[...d],vec:V}; }
+function frameBuckling(S,nsub){ const nodes=S.nodes; let nd=3*nodes.length; const els=[], isC=r=>Math.min(r.N(0),r.N(r.L/2),r.N(r.L))<0&&!r.m.rigid, nc=S.recs.filter(isC).length; nsub=nsub||(nc<=12?8:nc<=40?4:2);
+  for(const r of S.recs){ const n=isC(r)?nsub:1, a=nodeById(r.m.i), ls=r.L/n;
+    const ends=[r.C.includes(2)?nd++:3*r.a+2, r.C.includes(5)?nd++:3*r.b+2], inner=[...Array(n-1)].map(()=>{ const b=nd; nd+=3; return b; });
+    for(let k=0;k<n;k++){ const d0=k===0?[3*r.a,3*r.a+1,ends[0]]:[inner[k-1],inner[k-1]+1,inner[k-1]+2], d1=k===n-1?[3*r.b,3*r.b+1,ends[1]]:[inner[k],inner[k]+1,inner[k]+2];
+      els.push({r,x0:a.x+r.c*ls*k,y0:a.y+r.s*ls*k,c:r.c,s:r.s,l:ls,N:r.N(ls*(k+.5)),dofs:[...d0,...d1],k:kLoc(r.EA,r.EI,ls,r.phi*(r.L/ls)**2)}); } }
+  const K=[...Array(nd)].map(()=>new Float64Array(nd)), G=[...Array(nd)].map(()=>new Float64Array(nd));
+  for(const e of els){ const l=e.l, f=e.N/l, g=[[0,0,0,0,0,0],[0,6/5,l/10,0,-6/5,l/10],[0,l/10,2*l*l/15,0,-l/10,-l*l/30],[0,0,0,0,0,0],[0,-6/5,-l/10,0,6/5,-l/10],[0,l/10,-l*l/30,0,-l/10,2*l*l/15]].map(rw=>rw.map(v=>v*f)), T=tMat(e.c,e.s);
+    for(const [loc,glob] of [[e.k,K],[g,G]]){ const kT=loc.map(row=>T[0].map((_,j)=>row.reduce((s,v,t)=>s+v*T[t][j],0)));
+      for(let p=0;p<6;p++) for(let q=0;q<6;q++){ let v=0; for(let t=0;t<6;t++) v+=T[t][p]*kT[t][q]; glob[e.dofs[p]][e.dofs[q]]+=v; } } }
+  const fixed=new Uint8Array(nd), rot=[];
+  nodes.forEach((n,k)=>{ const sp=n.sup; if(!sp||!S.used[k]) return;
+    if(sp.ang&&!(sp.x===1&&sp.y===1&&sp.r===1)){ const th=sp.ang*Math.PI/180, c=Math.cos(th), s=Math.sin(th), a=3*k, b=3*k+1; rot.push([k,c,s]);
+      for(const X of [K,G]){ for(let j=0;j<nd;j++){ const ka=X[a][j], kb=X[b][j]; X[a][j]=c*ka+s*kb; X[b][j]=-s*ka+c*kb; } for(let i=0;i<nd;i++){ const ka=X[i][a], kb=X[i][b]; X[i][a]=c*ka+s*kb; X[i][b]=-s*ka+c*kb; } } }
+    [sp.x,sp.y,sp.r].forEach((st,d)=>{ if(st===1) fixed[3*k+d]=1; if(st===2) K[3*k+d][3*k+d]+=[sp.kx,sp.ky,sp.kz][d]||0; }); });
+  let mx=0; for(let i=0;i<nd;i++) mx=Math.max(mx,Math.abs(K[i][i])); for(let i=0;i<nd;i++) if(Math.abs(K[i][i])<=1e-12*mx) fixed[i]=1;
+  const free=[]; for(let i=0;i<nd;i++) if(!fixed[i]) free.push(i); const n=free.length;
+  const L=free.map(i=>Float64Array.from(free,j=>K[i][j]));   /* Cholesky in place: K = L·Lᵀ */
+  for(let j=0;j<n;j++){ let d=L[j][j]; for(let k=0;k<j;k++) d-=L[j][k]**2; if(!(d>0)) return {err:'The structure is unstable, so the buckling problem cannot be set up.'}; d=Math.sqrt(d); L[j][j]=d;
+    for(let i=j+1;i<n;i++){ let v=L[i][j]; for(let k=0;k<j;k++) v-=L[i][k]*L[j][k]; L[i][j]=v/d; } for(let k=j+1;k<n;k++) L[j][k]=0; }
+  const Gr=free.map(i=>Float64Array.from(free,j=>-G[i][j]));
+  const fwd=b=>{ const y=new Float64Array(n); for(let i=0;i<n;i++){ let v=b[i]; for(let k=0;k<i;k++) v-=L[i][k]*y[k]; y[i]=v/L[i][i]; } return y; };
+  const bwd=b=>{ const x=new Float64Array(n); for(let i=n-1;i>=0;i--){ let v=b[i]; for(let k=i+1;k<n;k++) v-=L[k][i]*x[k]; x[i]=v/L[i][i]; } return x; };
+  const B=Gr.map(row=>fwd(row));   /* B = −G·L⁻ᵀ row by row (G symmetric), then A = L⁻¹·B */
+  const Bt=[...Array(n)].map((_,j)=>Float64Array.from(B,row=>row[j])), A=[...Array(n)].map(()=>new Float64Array(n)); Bt.forEach((col,j)=>{ const y=fwd(col); for(let i=0;i<n;i++) A[i][j]=y[i]; });
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){ const v=(A[i][j]+A[j][i])/2; A[i][j]=A[j][i]=v; }
+  const E=symEig(A), mxm=Math.max(...E.val.map(Math.abs),1e-300), modes=[];
+  E.val.map((v,i)=>[v,i]).filter(([v])=>v>1e-9*mxm).sort((p,q)=>q[0]-p[0]).slice(0,4).forEach(([mu,i])=>{ const y=Float64Array.from(E.vec,row=>row[i]), x=bwd(y), D=new Float64Array(nd); free.forEach((g,k)=>{ D[g]=x[k]; });
+    for(const [k,c,s] of rot){ const a=D[3*k], b=D[3*k+1]; D[3*k]=c*a-s*b; D[3*k+1]=s*a+c*b; }
+    let m=0; for(let i=0;i<3*nodes.length;i++) if(i%3!==2) m=Math.max(m,Math.abs(D[i])); els.forEach(e=>{ for(const t of [0,1,3,4]) m=Math.max(m,Math.abs(D[e.dofs[t]])); }); if(m>0) for(let i=0;i<nd;i++) D[i]/=m;
+    modes.push({lam:1/mu,D}); });
+  return {modes,els,ndof:n,nsub}; }
+function bucklingShape(e,D,x){ const u=e.dofs.map(d=>D[d]), c=e.c, s=e.s, l=e.l, ul=[c*u[0]+s*u[1],-s*u[0]+c*u[1],u[2],c*u[3]+s*u[4],-s*u[3]+c*u[4],u[5]], xi=x/l;
+  const ua=ul[0]*(1-xi)+ul[3]*xi, va=(1-3*xi*xi+2*xi**3)*ul[1]+l*(xi-2*xi*xi+xi**3)*ul[2]+(3*xi*xi-2*xi**3)*ul[4]+l*(-xi*xi+xi**3)*ul[5];
+  return [e.x0+c*x+ua*c-va*s, e.y0+s*x+ua*s+va*c]; }
+function toolFrameBuckling(){ const S=ensureRes(); if(!S){ msgBox('Frame Buckling\n\nThe model must be analyzed first (it is unstable or incomplete).'); return; }
+  const B=frameBuckling(S); if(B.err){ msgBox('Frame Buckling\n\n'+B.err); return; }
+  if(!B.modes.length){ msgBox('Frame Buckling\n\nNo member is in compression under the current loads, so the frame does not buckle when they grow (reverse the loads to check the other direction).'); return; }
+  const m0=B.modes[0], ref=Math.max(...S.recs.map(r=>Math.abs(r.N(r.L/2))),1e-12);
+  const rows=S.recs.filter(r=>Math.min(r.N(0),r.N(r.L))<-1e-9*ref).map(r=>{ const N=Math.min(r.N(0),r.N(r.L)), Pc=m0.lam*-N, K=Math.PI/r.L*Math.sqrt(r.EI/Pc); return {r,N,Pc,K}; });
+  const body=`<p style="margin:0">(K + λ·K<sub>g</sub>)·φ = 0: K is the elastic stiffness and K<sub>g</sub> the geometric stiffness made from the axial forces N of the current loads. The critical load factor λ is the number that multiplies <b>all</b> the loads at buckling (linear buckling: perfect frame, elastic material, small displacements before buckling).</p>
+    <table class="mt fbt"><tr><th>Mode</th><th>λ (critical load factor)</th></tr>${B.modes.map((m,i)=>`<tr data-act><td><label class="ck"><input type="radio" name="bkm" value="${i}"${i?'':' checked'}> ${i+1}</label></td><td><b>${fmtNum(m.lam,'f',4)}</b></td></tr>`).join('')}</table>
+    <canvas id="fbCv" style="width:100%;height:280px;display:block;margin-top:6px"></canvas>
+    <h5 class="fbh">Compressed members at the first critical load</h5><table class="mt fbt"><tr><th>Member</th><th>N (${U('force')})</th><th>λ₁·N (${U('force')})</th><th>L (${U('len')})</th><th>effective-length factor K = (π/L)·√(EI/(λ₁·|N|))</th></tr>${rows.map(o=>`<tr><td>${o.r.m.id}</td><td class="tC">${fq('force',o.N)}</td><td class="tC">${fq('force',-o.Pc)}</td><td>${fq('len',o.r.L)}</td><td>${fmtNum(o.K,'f',3)}</td></tr>`).join('')}</table>
+    <p class="tnote">${m0.lam<1?'<b>λ₁ &lt; 1: the frame buckles before the current loads are reached.</b> ':''}K of each member comes from writing its axial force at buckling as Euler's load π²EI/(KL)²; use it in Tools &gt; Euler Buckling. Compressed members are split into ${B.nsub} elements; ${B.ndof} degrees of freedom. Thermal loads, if any, are scaled with the other loads.</p>`;
+  toolDlg('Frame Buckling',body,el=>{ const draw1=()=>{ const i=+(el.querySelector('input[name="bkm"]:checked')||{value:0}).value, m=B.modes[i]; const [g,w,h]=TL.cv(el,'fbCv');
+      let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; M.nodes.forEach(n=>{ x0=Math.min(x0,n.x); x1=Math.max(x1,n.x); y0=Math.min(y0,n.y); y1=Math.max(y1,n.y); });
+      const span=Math.max(x1-x0,y1-y0,1e-9), amp=.12*span, sc=Math.min((w-40)/Math.max(x1-x0+2*amp,1e-9),(h-50)/Math.max(y1-y0+2*amp,1e-9)), X=x=>w/2+(x-(x0+x1)/2)*sc, Y=y=>(h+10)/2-(y-(y0+y1)/2)*sc;
+      g.strokeStyle='#A0A0A0'; g.lineWidth=1.5; S.recs.forEach(r=>{ const a=nodeById(r.m.i), b=nodeById(r.m.j); g.beginPath(); g.moveTo(X(a.x),Y(a.y)); g.lineTo(X(b.x),Y(b.y)); g.stroke(); });
+      const D=m.D.map(v=>v*amp); g.strokeStyle='#0000FF'; g.lineWidth=2; B.els.forEach(e=>{ g.beginPath(); for(let k=0;k<=12;k++){ const p=bucklingShape(e,D,e.l*k/12); k?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])); } g.stroke(); });
+      M.nodes.forEach(n=>{ if(n.sup){ g.fillStyle='#0000C0'; g.beginPath(); g.moveTo(X(n.x),Y(n.y)); g.lineTo(X(n.x)-6,Y(n.y)+10); g.lineTo(X(n.x)+6,Y(n.y)+10); g.closePath(); g.fill(); } });
+      TL.txt(g,`Mode ${i+1}: λ = ${fmtNum(m.lam,'f',4)} (shape scaled; grey: undeformed)`,w/2,12,'#000'); };
+    el.addEventListener('change',e=>{ if(e.target.name==='bkm') draw1(); }); draw1(); }); }
+
 /* ---- Torsion: circular shafts in segments (solid or hollow), τmax = T·c/J, φ = T·L/(G·J), J = π(d⁴ − di⁴)/32; and thin-walled closed
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */
 function toolTorsion(){ const tu=U('moment'), lu=U('len'), su=U('sec'), gu=U('E');
