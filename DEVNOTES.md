@@ -25,6 +25,7 @@ Machine-specific details (paths on the owner's PC, account names, the Ftool test
 3. Update `README.md` (features / not yet implemented) and tick `ROADMAP.md`.
 4. Commit with the attribution line `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and push to `main` (private repo).
 5. Republish the claude.ai artifact so the shared link stays current (URL in `.claude/LOCAL_NOTES.md`).
+6. Publish the download: `gh release upload latest Solidus.html --clobber --repo gabrielcs-aero/Solidus` after copying `index.html` to `Solidus.html` (the README links to `releases/latest/download/Solidus.html`). The website (GitHub Pages, https://gabrielcs-aero.github.io/Solidus/) updates by itself from `main`. The repository is public since 28 Nov 2026.
 
 ## Code map (`src/js/`, one part per `/* ===` banner)
 
@@ -34,6 +35,7 @@ Parts: 01-base (`$`, storage keys), 02-icons, 03-units, 04-model, 05-profiles, 0
 |---|---|
 | CSS `:root` tokens | Windows-classic look; single light theme on purpose (Display menu changes the canvas background). |
 | HTML | menubar, three toolbars (`.tb`), left edit toolbar (`.ltb`), canvas `#cv`, side panel `#side`, status bar, menus `#menu`/`#menu2`, dialog `#ov`, section-stress overlay `#ssv`. |
+| Page icon | `icon.svg` (a truss on supports, drawn for Solidus) embedded as a data-URI favicon in `src/head.html`. |
 | Icons `IC` | inline SVG paths, `svg(name)`, `paintIcons()`. |
 | Units `UC` | categories → `[label, {unit: factor to internal}, default unit, [format f/e, digits]]`. **Internal units are kN and m** (E in kN/m², stress in kN/m²). `fq(cat,v)` formats, `fqu` adds the unit, `toD/fromD` convert. `migrate()` adds categories missing from old saves. |
 | Model | `newModel()`, `MAT_TYPES`, `SEC_TYPES`, `SEC_TREE` (new-section list as in Ftool), `secPolys()` (each section as polygons in its normal orientation), `orientFn()` / `orientOps()` (Ftool's orientation codes and buttons), `secGeom()` (oriented polygons, bottom at y = 0), `secAs()` (Ftool's shear-area rules), `secCalc()` (A, As, I, d, ȳ from the bottom, from the polygons), `secSketch()` (panel sketch drawn from the same polygons, turned with the section), `exampleModel()` (the owner's `projeto.ftl` beam). |

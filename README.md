@@ -4,6 +4,12 @@ An open-source, browser-based program for linear-elastic analysis of two-dimensi
 
 Everything is in one file, `index.html`. Open it in a browser. Nothing to install, no server.
 
+## Use it
+
+- **Open it in your browser:** https://gabrielcs-aero.github.io/Solidus/ (nothing to install; works on Windows, Mac and Linux in Chrome, Edge, Firefox or Safari).
+- **Or download it and use it offline:** [Solidus.html](https://github.com/gabrielcs-aero/Solidus/releases/latest/download/Solidus.html), then double-click the file. It is a single file and needs no internet once downloaded.
+- Your model is kept in the browser between visits. Use File > Save to keep a copy (Ftool `.ftl` format), and File > Open to load `.ftl` files made by Ftool.
+
 For developers: the sources are in `src/` (`head.html`, the script in numbered parts under `src/js/`, `tail.html`). `python build.py` joins them into `index.html` (no dependencies); `python build.py --check` verifies it is current. Commit the built `index.html` with the sources.
 
 ## Features
