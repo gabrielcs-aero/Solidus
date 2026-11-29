@@ -266,6 +266,20 @@ function toolDeflection(){ const S=ensureRes(); if(!S){ msgBox('Deflection\n\nTh
       TL.txt(g,`node ${r.m.i}`,X(0),h-8,'#555','left'); TL.txt(g,`node ${r.m.j}`,X(L),h-8,'#555','right'); TL.txt(g,'v(x), scaled',w/2,10,'#555'); };
     el.querySelector('#dfSel').onchange=run; run(); }); }
 
+/* ---- Euler buckling of each compressed member: Pcr = π²·E·I/(K·L)², r = √(I/A), slenderness λ = K·L/r, σcr = Pcr/A, safety n = Pcr/|N|.
+   K (effective-length factor) per member: 1 pinned-pinned, 0.5 fixed-fixed, 0.7 fixed-pinned, 2 cantilever; the default guess comes from the
+   member's end conditions (a rotation-fixed support or a rigid joint counts as fixed, a hinge or a free node as pinned). Only the in-plane
+   buckling about the section's bending axis is checked; the whole-frame (sway) buckling is not. ---- */
+function toolBuckling(){ const S=ensureRes(); if(!S){ msgBox('Euler Buckling\n\nThe model must be analyzed first (it is unstable or incomplete).'); return; }
+  const K=ui.bkK||(ui.bkK={}), fixedEnd=(r,end)=>{ const id=end?r.m.j:r.m.i, n=nodeById(id), h=end?r.m.hj:r.m.hi; if(h||n.hinge) return false; if(n.sup&&n.sup.r===1) return true; return S.recs.filter(o=>o.m.i===id||o.m.j===id).length>1; };
+  const guess=r=>{ const a=fixedEnd(r,0), b=fixedEnd(r,1); return a&&b?.5:a||b?.7:1; };
+  const body=`<p style="margin:0">Pcr = π²·E·I/(K·L)², r = √(I/A), λ = K·L/r, σcr = Pcr/A, n = Pcr/|N|. K is guessed from the end conditions (rigid joint or fixed rotation = fixed, hinge = pinned); edit it for sway frames or cantilevers (K = 2).</p>
+    <table class="mt fbt" id="bkT"></table><p class="tnote">Only members in compression are checked; in-plane buckling about the bending axis of the section. Euler's formula holds while σcr stays below the proportional limit of the material.</p>`;
+  toolDlg('Euler Buckling',body,el=>{ const run=()=>{ const rows=S.recs.map(r=>{ const N=Math.min(r.N(0),r.N(r.L)), k=K[r.m.id]??guess(r), I=r.P.I, A=r.P.A, E=r.mat.E, Le=k*r.L, Pcr=Math.PI**2*E*I/Le**2, rg=Math.sqrt(I/A);
+        return {r,N,k,Pcr,lam:Le/rg,sc:Pcr/A,n:N<0?Pcr/-N:Infinity}; });
+      el.querySelector('#bkT').innerHTML=`<tr><th>Member</th><th>N (${U('force')})</th><th>L</th><th>K</th><th>λ = KL/r</th><th>Pcr (${U('force')})</th><th>σcr (${U('stress')})</th><th>n = Pcr/|N|</th></tr>`+rows.map(o=>`<tr><td>${o.r.m.id}</td><td class="${o.N<-1e-9?'tC':''}">${fq('force',o.N)}</td><td>${fqu('len',o.r.L)}</td><td><input data-bk="${o.r.m.id}" value="${o.k}" style="width:42px"></td><td>${fmtNum(o.lam,'f',1)}</td><td>${fq('force',o.Pcr)}</td><td>${fq('stress',o.sc)}</td><td class="${o.n<1?'tT':''}"><b>${isFinite(o.n)?fmtNum(o.n,'f',2):'— (tension)'}</b></td></tr>`).join(''); };
+    el.addEventListener('change',e=>{ const id=e.target.dataset.bk; if(id==null) return; const v=pnum(e.target.value); if(v>0){ K[+id]=v; run(); } }); run(); }); }
+
 /* ---- Torsion: circular shafts in segments (solid or hollow), τmax = T·c/J, φ = T·L/(G·J), J = π(d⁴ − di⁴)/32; and thin-walled closed
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */
 function toolTorsion(){ const tu=U('moment'), lu=U('len'), su=U('sec'), gu=U('E');

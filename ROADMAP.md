@@ -100,7 +100,8 @@ Follows the course content in order: stress analysis, theory of elasticity, fail
 ## Beyond the courses
 
 Useful topics that are not in these two syllabi, for later:
-- [ ] Buckling: Euler critical load per member, P_cr = π²EI/(KL)², slenderness, and linear buckling of the whole frame
+- [x] Buckling: Euler critical load per member, P_cr = π²EI/(KL)², slenderness (Tools > Euler Buckling; K guessed from the end conditions, editable)
+- [ ] Linear buckling of the whole frame
 - [ ] Unsymmetrical (oblique) bending: principal axes, Mohr's circle for inertia and the inclined neutral line
 - [ ] Energy methods: strain energy, Castigliano's theorem and the unit-load method
 - [ ] Force method for indeterminate structures, compared with the stiffness solution
