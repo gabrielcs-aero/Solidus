@@ -130,7 +130,7 @@ function toolFailure(){ const su=U('stress');
   const body=`<div class="tcols"><div class="tin"><div class="tg3">${TL.inp('s1','σ1',fmtNum(toD('stress',150e3),'f',2),su,64)}${TL.inp('s2','σ2',fmtNum(toD('stress',-60e3),'f',2),su,64)}${TL.inp('s3','σ3','0',su,64)}</div>
     <div class="tg3">${TL.inp('sy','σY (yield)',fmtNum(toD('stress',250e3),'f',1),su,64)}${TL.inp('st','σt (brittle)',fmtNum(toD('stress',150e3),'f',1),su,64)}${TL.inp('sc','σc (brittle)',fmtNum(toD('stress',600e3),'f',1),su,64)}</div>
     <p class="tnote">Principal stresses in any order (they are sorted). Ductile materials: von Mises and Tresca with the yield stress σY. Brittle materials: Mohr-Coulomb and maximum normal stress with the tensile and compressive strengths σt, σc (magnitudes).</p><div id="fOut" class="tout"></div></div>
-    <div><canvas id="fCv" style="width:360px;height:330px;display:block"></canvas><p class="tnote" style="text-align:center">Plane stress (σ3 = 0): von Mises ellipse (blue), Tresca hexagon (green), Mohr-Coulomb (orange).</p></div></div>
+    <div><canvas id="fCv" style="width:360px;height:330px;display:block"></canvas><p class="tnote" style="text-align:center">Plane stress (σ3 = 0): von Mises ellipse (blue), Tresca hexagon (green), Mohr-Coulomb (orange).</p><canvas id="mcCv" style="width:360px;height:200px;display:block"></canvas><p class="tnote" style="text-align:center">Mohr-Coulomb on Mohr's plane: the envelope touches the uniaxial tension and compression circles (dashed); the stress circle σ3…σ1 must stay inside.</p></div></div>
     <h5 class="fbh">Check of the model (largest von Mises stress in each member)</h5><div id="fMod"></div>`;
   toolDlg('Failure Criteria',body,el=>{ const run=()=>{ const g=k=>fromD('stress',TL.read(el,k)), ps=[g('s1'),g('s2'),g('s3')].sort((a,b)=>b-a), [s1,s2,s3]=ps, sY=Math.abs(g('sy')), st=Math.abs(g('st')), sc=Math.abs(g('sc')), F=TL.sig;
       const vm=Math.sqrt(((s1-s2)**2+(s2-s3)**2+(s3-s1)**2)/2), tr=s1-s3, nv=sY/vm, nt=sY/tr;
@@ -138,7 +138,7 @@ function toolFailure(){ const su=U('stress');
       el.querySelector('#fOut').innerHTML=`<div class="feq"><div>σ1 = ${F(s1)}, σ2 = ${F(s2)}, σ3 = ${F(s3)}</div></div>
         <h5 class="fbh">von Mises (distortion energy)</h5><div class="feq"><div>σv = √(½[(σ1−σ2)² + (σ2−σ3)² + (σ3−σ1)²]) = <b>${F(vm)}</b></div><div>n = σY/σv = <b>${fn(nv)}</b> (${ok(nv)})</div></div>
         <h5 class="fbh">Tresca (maximum shear stress)</h5><div class="feq"><div>τmax = (σ1 − σ3)/2 = ${F(tr/2)}; σ1 − σ3 = <b>${F(tr)}</b></div><div>n = σY/(σ1 − σ3) = <b>${fn(nt)}</b> (${ok(nt)})</div></div>
-        <h5 class="fbh">Mohr-Coulomb (brittle)</h5><div class="feq"><div>${s1>=0&&s3<=0?'σ1/σt − σ3/σc':s1>=0?'σ1/σt':'−σ3/σc'} = <b>${fmtNum(mc,'f',3)}</b> → n = <b>${fn(nmc)}</b> (${ok(nmc)})</div></div>
+        <h5 class="fbh">Mohr-Coulomb (brittle)</h5><div class="feq"><div>${s1>=0&&s3<=0?'σ1/σt − σ3/σc':s1>=0?'σ1/σt':'−σ3/σc'} = <b>${fmtNum(mc,'f',3)}</b> → n = <b>${fn(nmc)}</b> (${ok(nmc)})</div><div>Envelope τ = c − σ·tanφ: sinφ = (σc − σt)/(σc + σt) → φ = ${fmtNum(Math.asin((sc-st)/(sc+st))*180/Math.PI,'f',2)}°, c = √(σt·σc)/2 = ${F(Math.sqrt(st*sc)/2)}</div></div>
         <h5 class="fbh">Maximum normal stress (Rankine)</h5><div class="feq"><div>max(σ1/σt, −σ3/σc) = ${fmtNum(mn,'f',3)} → n = <b>${fn(1/mn)}</b> (${ok(1/mn)})</div></div>`;
       const [c,w,h]=TL.cv(el,'fCv'), R=Math.max(sY,st,sc,Math.abs(s1),Math.abs(s2))*1.15, k=Math.min(w,h)/(2*R), ox=w/2, oy=h/2, X=v=>ox+v*k, Y=v=>oy-v*k;
       c.strokeStyle='#999'; c.lineWidth=1; c.beginPath(); c.moveTo(5,oy); c.lineTo(w-5,oy); c.moveTo(ox,5); c.lineTo(ox,h-5); c.stroke(); TL.txt(c,'σ1',w-12,oy-8,'#555'); TL.txt(c,'σ2',ox+12,10,'#555');
@@ -146,6 +146,14 @@ function toolFailure(){ const su=U('stress');
       c.strokeStyle='#008000'; c.beginPath(); [[sY,0],[sY,sY],[0,sY],[-sY,0],[-sY,-sY],[0,-sY],[sY,0]].forEach(([a,b],i)=>i?c.lineTo(X(a),Y(b)):c.moveTo(X(a),Y(b))); c.stroke();
       c.strokeStyle='#E07000'; c.beginPath(); [[st,0],[st,st],[0,st],[-sc,0],[-sc,-sc],[0,-sc],[st,0]].forEach(([a,b],i)=>i?c.lineTo(X(a),Y(b)):c.moveTo(X(a),Y(b))); c.stroke();
       const pa=s3===0?[s1,s2]:ps.filter(v=>Math.abs(v)>0).slice(0,2); if(pa.length===2){ c.fillStyle='#D00000'; c.beginPath(); c.arc(X(pa[0]),Y(pa[1]),4,0,7); c.fill(); TL.txt(c,'(σ1, σ2)',X(pa[0])+6,Y(pa[1])-8,'#D00000','left'); }
+      { /* Mohr-Coulomb on Mohr's plane: tangent to the circles of diameter [0, σt] and [−σc, 0]; τ = c − σ·tanφ, c = √(σt·σc)/2 */
+        const [m,w2,h2]=TL.cv(el,'mcCv'), lo=Math.min(-sc,s3)*1.1, hi=Math.max(st,s1)*1.1, k2=Math.min((w2-20)/(hi-lo),(h2-30)/Math.max(sc/2,st/2,(s1-s3)/2,Math.sqrt(st*sc)/2,1e-12)), o2=(w2-(hi-lo)*k2)/2-lo*k2, oy2=h2-18, Xm=v=>o2+v*k2, Ym=t=>oy2-t*k2;
+        const sf=(sc-st)/(sc+st), ph=Math.asin(sf), coh=Math.sqrt(st*sc)/2, tn=Math.tan(ph);
+        m.strokeStyle='#999'; m.lineWidth=1; m.beginPath(); m.moveTo(4,oy2); m.lineTo(w2-4,oy2); m.moveTo(Xm(0),4); m.lineTo(Xm(0),oy2+4); m.stroke(); TL.txt(m,'σ',w2-8,oy2-8,'#555'); TL.txt(m,'τ',Xm(0)+8,8,'#555');
+        m.setLineDash([4,3]); m.strokeStyle='#E07000'; for(const [cc,r] of [[st/2,st/2],[-sc/2,sc/2]]){ m.beginPath(); m.arc(Xm(cc),oy2,r*k2,Math.PI,2*Math.PI); m.stroke(); } m.setLineDash([]);
+        m.lineWidth=1.5; m.beginPath(); const sA=lo, sB=coh/Math.max(tn,1e-9); m.moveTo(Xm(sA),Ym(coh-sA*tn)); m.lineTo(Xm(Math.min(sB,hi)),Ym(Math.max(0,coh-Math.min(sB,hi)*tn))); m.stroke();
+        const fails=nmc<1; m.strokeStyle='#D00000'; m.fillStyle=fails?'rgba(255,0,0,.15)':'rgba(255,0,0,.06)'; m.beginPath(); m.arc(Xm((s1+s3)/2),oy2,Math.abs(s1-s3)/2*k2,Math.PI,2*Math.PI); m.fill(); m.stroke();
+        TL.txt(m,`φ = ${fmtNum(ph*180/Math.PI,'f',1)}°, c = ${fq('stress',coh)}`,Xm(0)-6,Ym(coh)-8,'#E07000','right'); }
       // model check
       const mo=el.querySelector('#fMod'), S=ensureRes(); if(!S){ mo.innerHTML='<p class="tnote">Analyze the model (it must be stable) to check its members.</p>'; return; }
       const rows=[]; for(const r of S.recs){ let best={v:0,x:0,y:0}; const n=Math.max(8,Math.min(64,Math.ceil(r.L/.05)));

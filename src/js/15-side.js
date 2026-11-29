@@ -230,6 +230,7 @@ side.addEventListener('change',e=>{ const el=e.target, k=el.dataset.k; if(!k) re
 });
 side.addEventListener('input',e=>{ if(e.target.id==='fbdX'&&ui.fbd){ ui.fbd.x=+e.target.value; const sc=side.scrollTop; renderSide(); side.scrollTop=sc; draw(); const el=$('#fbdX'); if(el) el.focus(); } });
 side.addEventListener('change',e=>{ if(e.target.id==='fbdO'){ ui.fbdO=e.target.value==='o'?'o':+e.target.value; renderSide(); draw(); } });
+side.addEventListener('input',e=>{ if(e.target.id==='mohrY'||e.target.id==='conF') shearFlowOut(); });
 side.addEventListener('input',e=>{ if(e.target.id==='cutX'&&ui.cut){ ui.cut.xi=+e.target.value; updateSectionView(); draw(); } });
 side.addEventListener('keydown',e=>{ if(e.key==='Enter'){ if($('#newName')) { e.preventDefault(); act('new-ok'); } else if($('#renIn')){ e.preventDefault(); act('ren-ok'); } else if(e.target.dataset.k&&e.target.dataset.k.startsWith('t.')){ e.target.dispatchEvent(new Event('change',{bubbles:true})); act(e.ctrlKey?'t-back':'t-fwd'); } } if(e.key==='Escape'&&($('#newName')||$('#renIn'))) act('cancel'); });
 side.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b||b.disabled) return; act(b.dataset.act); });

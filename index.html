@@ -1222,9 +1222,18 @@ function updateSectionView(){ const r=cutRec(), box=$('#ssNums'); drawSectionVie
   else h+=`<p style="margin:0">Integral-properties sections have no shape, so only the average is shown: τ = V/As = ${s.tauMax==null?'—':f(s.tauMax)+' '+su}.</p>`;
   const go=(a,v,lbl)=>`<tr data-act="${a}" title="Move the cut here"><td>${lbl}</td><td>${v}</td></tr>`, mt=maxStress('t'), mc=maxStress('c');
   h+=`<h5>Stress at a point</h5><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><label>y = <input id="mohrY" value="${fq('sec',0)}" style="width:60px;text-align:right"> ${U('sec')}</label><button class="pb" data-act="smohr" title="Plane stress (σx, τxy) at this fiber and its Mohr's circle">Mohr's circle</button></div><p style="margin:0;color:var(--muted)">y from the centroid toward the upper fibers (${fq('sec',-s.cLow)} to ${fq('sec',s.cUp)}).</p>`;
+  if(s.taus) h+=`<h5>Shear flow at y (built-up sections)</h5><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><label>Connector capacity F = <input id="conF" value="${fq('force',10)}" style="width:54px;text-align:right"> ${U('force')}</label></div><div id="sfOut"></div>`;
+  { const kU=s.I/(s.A*s.cLow), kL=s.I/(s.A*s.cUp), e=Math.abs(s.N)>1e-12?-s.M/s.N:null;   /* σ = N/A·(1 + e·A·y/I) with e = −M/N: one sign while −I/(A·cUp) ≤ e ≤ I/(A·cLow) */
+    h+=`<h5>Kern (core) in the plane of bending</h5><p class="f">−I/(A·c<sub>up</sub>) ≤ e ≤ I/(A·c<sub>low</sub>)</p><table>${row('Toward the upper fibers',fqu('sec',kU))}${row('Toward the lower fibers',fqu('sec',kL))}${row('Eccentricity e = −M/N',e==null?'— (N = 0)':`${fqu('sec',e)}, ${e<=kU+1e-12&&e>=-kL-1e-12?'inside: the whole section has one sign':'outside: the section has tension and compression'}`)}</table><p style="margin:0;color:var(--muted)">A normal force N applied within the kern keeps the whole section in tension or in compression (for a rectangle: d/6 each way).</p>`; }
   h+=`<h5>Along this member</h5><table class="mt">${go('scut:'+rg.tx/r.L,`${f(rg.tMax)} ${su} at x = ${fqu('len',rg.tx)}`,'Largest tension')}${go('scut:'+rg.cx/r.L,`${f(rg.cMin)} ${su} at x = ${fqu('len',rg.cx)}`,'Largest compression')}</table>`;
   h+=`<h5>In the whole structure</h5><table class="mt">${go('smax:t',`${f(mt.v)} ${su}, member ${mt.r.m.id}, x = ${fqu('len',mt.x)}, ${mt.fiber} fiber`,'Largest tension')}${go('smax:c',`${f(mc.v)} ${su}, member ${mc.r.m.id}, x = ${fqu('len',mc.x)}, ${mc.fiber} fiber`,'Largest compression')}</table>`;
-  box.innerHTML=h; }
+  box.innerHTML=h; shearFlowOut(); }
+// Shear flow q = V·Q/I = τ·b at the fiber typed in "y", and the connector spacing s = F/q (e.g. nails or bolts joining the parts of a built-up beam)
+function shearFlowOut(){ const r=cutRec(), out=$('#sfOut'); if(!r||!out) return; const s=sectionStress(r,ui.cut.xi*r.L); if(!s.taus) return;
+  const y=Math.max(-s.cLow,Math.min(s.cUp,fromD('sec',pnum($('#mohrY')?.value)??0))), F=fromD('force',pnum($('#conF')?.value)??0);
+  let best=s.taus[0]; s.taus.forEach(p=>{ if(Math.abs(p.yf-y)<Math.abs(best.yf-y)) best=p; });
+  const q=Math.abs(best.tau)*best.b, Q=Math.abs(s.V)>1e-12?q*s.I/Math.abs(s.V):0, qu=`${U('force')}/${U('len')}`, qd=toD('force',q)/toD('len',1);
+  out.innerHTML=`<p class="f">q = V·Q/I = τ·b</p><table><tr><td>Q of the part beyond y</td><td>${fmtNum(toD('sec',1)**3*Q,'e',4)} ${U('sec')}³</td></tr><tr><td>Width b(y)</td><td>${fqu('sec',best.b)}</td></tr><tr><td>q = ${fqu('force',Math.abs(s.V))}·Q/I</td><td><b>${fmtNum(qd,'f',2)} ${qu}</b></td></tr><tr><td>Spacing s = F/q</td><td><b>${q>1e-12?fqu('sec',F/q):'— (q = 0)'}</b></td></tr></table>`; }
 function panelResults(){ const c=classify(M,RES); let h=`<div class="pt">Structure</div><p style="margin:0 0 4px"><b>${c.cls}</b></p><p class="f" style="font-family:'Cambria Math','Times New Roman',serif;margin:0">${c.formula}</p><p style="margin:2px 0 0;color:var(--muted)">${c.legend}. ${c.note}</p>`;
   if(!RES||!RES.ok) return h;
   if(M.opt.truss){ let mx=0; RES.recs.forEach(r=>mx=Math.max(mx,Math.abs(r.N(0)))); const tol=1e-9*Math.max(mx,1e-9);
@@ -1982,6 +1991,7 @@ side.addEventListener('change',e=>{ const el=e.target, k=el.dataset.k; if(!k) re
 });
 side.addEventListener('input',e=>{ if(e.target.id==='fbdX'&&ui.fbd){ ui.fbd.x=+e.target.value; const sc=side.scrollTop; renderSide(); side.scrollTop=sc; draw(); const el=$('#fbdX'); if(el) el.focus(); } });
 side.addEventListener('change',e=>{ if(e.target.id==='fbdO'){ ui.fbdO=e.target.value==='o'?'o':+e.target.value; renderSide(); draw(); } });
+side.addEventListener('input',e=>{ if(e.target.id==='mohrY'||e.target.id==='conF') shearFlowOut(); });
 side.addEventListener('input',e=>{ if(e.target.id==='cutX'&&ui.cut){ ui.cut.xi=+e.target.value; updateSectionView(); draw(); } });
 side.addEventListener('keydown',e=>{ if(e.key==='Enter'){ if($('#newName')) { e.preventDefault(); act('new-ok'); } else if($('#renIn')){ e.preventDefault(); act('ren-ok'); } else if(e.target.dataset.k&&e.target.dataset.k.startsWith('t.')){ e.target.dispatchEvent(new Event('change',{bubbles:true})); act(e.ctrlKey?'t-back':'t-fwd'); } } if(e.key==='Escape'&&($('#newName')||$('#renIn'))) act('cancel'); });
 side.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b||b.disabled) return; act(b.dataset.act); });
@@ -2433,7 +2443,7 @@ function toolFailure(){ const su=U('stress');
   const body=`<div class="tcols"><div class="tin"><div class="tg3">${TL.inp('s1','σ1',fmtNum(toD('stress',150e3),'f',2),su,64)}${TL.inp('s2','σ2',fmtNum(toD('stress',-60e3),'f',2),su,64)}${TL.inp('s3','σ3','0',su,64)}</div>
     <div class="tg3">${TL.inp('sy','σY (yield)',fmtNum(toD('stress',250e3),'f',1),su,64)}${TL.inp('st','σt (brittle)',fmtNum(toD('stress',150e3),'f',1),su,64)}${TL.inp('sc','σc (brittle)',fmtNum(toD('stress',600e3),'f',1),su,64)}</div>
     <p class="tnote">Principal stresses in any order (they are sorted). Ductile materials: von Mises and Tresca with the yield stress σY. Brittle materials: Mohr-Coulomb and maximum normal stress with the tensile and compressive strengths σt, σc (magnitudes).</p><div id="fOut" class="tout"></div></div>
-    <div><canvas id="fCv" style="width:360px;height:330px;display:block"></canvas><p class="tnote" style="text-align:center">Plane stress (σ3 = 0): von Mises ellipse (blue), Tresca hexagon (green), Mohr-Coulomb (orange).</p></div></div>
+    <div><canvas id="fCv" style="width:360px;height:330px;display:block"></canvas><p class="tnote" style="text-align:center">Plane stress (σ3 = 0): von Mises ellipse (blue), Tresca hexagon (green), Mohr-Coulomb (orange).</p><canvas id="mcCv" style="width:360px;height:200px;display:block"></canvas><p class="tnote" style="text-align:center">Mohr-Coulomb on Mohr's plane: the envelope touches the uniaxial tension and compression circles (dashed); the stress circle σ3…σ1 must stay inside.</p></div></div>
     <h5 class="fbh">Check of the model (largest von Mises stress in each member)</h5><div id="fMod"></div>`;
   toolDlg('Failure Criteria',body,el=>{ const run=()=>{ const g=k=>fromD('stress',TL.read(el,k)), ps=[g('s1'),g('s2'),g('s3')].sort((a,b)=>b-a), [s1,s2,s3]=ps, sY=Math.abs(g('sy')), st=Math.abs(g('st')), sc=Math.abs(g('sc')), F=TL.sig;
       const vm=Math.sqrt(((s1-s2)**2+(s2-s3)**2+(s3-s1)**2)/2), tr=s1-s3, nv=sY/vm, nt=sY/tr;
@@ -2441,7 +2451,7 @@ function toolFailure(){ const su=U('stress');
       el.querySelector('#fOut').innerHTML=`<div class="feq"><div>σ1 = ${F(s1)}, σ2 = ${F(s2)}, σ3 = ${F(s3)}</div></div>
         <h5 class="fbh">von Mises (distortion energy)</h5><div class="feq"><div>σv = √(½[(σ1−σ2)² + (σ2−σ3)² + (σ3−σ1)²]) = <b>${F(vm)}</b></div><div>n = σY/σv = <b>${fn(nv)}</b> (${ok(nv)})</div></div>
         <h5 class="fbh">Tresca (maximum shear stress)</h5><div class="feq"><div>τmax = (σ1 − σ3)/2 = ${F(tr/2)}; σ1 − σ3 = <b>${F(tr)}</b></div><div>n = σY/(σ1 − σ3) = <b>${fn(nt)}</b> (${ok(nt)})</div></div>
-        <h5 class="fbh">Mohr-Coulomb (brittle)</h5><div class="feq"><div>${s1>=0&&s3<=0?'σ1/σt − σ3/σc':s1>=0?'σ1/σt':'−σ3/σc'} = <b>${fmtNum(mc,'f',3)}</b> → n = <b>${fn(nmc)}</b> (${ok(nmc)})</div></div>
+        <h5 class="fbh">Mohr-Coulomb (brittle)</h5><div class="feq"><div>${s1>=0&&s3<=0?'σ1/σt − σ3/σc':s1>=0?'σ1/σt':'−σ3/σc'} = <b>${fmtNum(mc,'f',3)}</b> → n = <b>${fn(nmc)}</b> (${ok(nmc)})</div><div>Envelope τ = c − σ·tanφ: sinφ = (σc − σt)/(σc + σt) → φ = ${fmtNum(Math.asin((sc-st)/(sc+st))*180/Math.PI,'f',2)}°, c = √(σt·σc)/2 = ${F(Math.sqrt(st*sc)/2)}</div></div>
         <h5 class="fbh">Maximum normal stress (Rankine)</h5><div class="feq"><div>max(σ1/σt, −σ3/σc) = ${fmtNum(mn,'f',3)} → n = <b>${fn(1/mn)}</b> (${ok(1/mn)})</div></div>`;
       const [c,w,h]=TL.cv(el,'fCv'), R=Math.max(sY,st,sc,Math.abs(s1),Math.abs(s2))*1.15, k=Math.min(w,h)/(2*R), ox=w/2, oy=h/2, X=v=>ox+v*k, Y=v=>oy-v*k;
       c.strokeStyle='#999'; c.lineWidth=1; c.beginPath(); c.moveTo(5,oy); c.lineTo(w-5,oy); c.moveTo(ox,5); c.lineTo(ox,h-5); c.stroke(); TL.txt(c,'σ1',w-12,oy-8,'#555'); TL.txt(c,'σ2',ox+12,10,'#555');
@@ -2449,6 +2459,14 @@ function toolFailure(){ const su=U('stress');
       c.strokeStyle='#008000'; c.beginPath(); [[sY,0],[sY,sY],[0,sY],[-sY,0],[-sY,-sY],[0,-sY],[sY,0]].forEach(([a,b],i)=>i?c.lineTo(X(a),Y(b)):c.moveTo(X(a),Y(b))); c.stroke();
       c.strokeStyle='#E07000'; c.beginPath(); [[st,0],[st,st],[0,st],[-sc,0],[-sc,-sc],[0,-sc],[st,0]].forEach(([a,b],i)=>i?c.lineTo(X(a),Y(b)):c.moveTo(X(a),Y(b))); c.stroke();
       const pa=s3===0?[s1,s2]:ps.filter(v=>Math.abs(v)>0).slice(0,2); if(pa.length===2){ c.fillStyle='#D00000'; c.beginPath(); c.arc(X(pa[0]),Y(pa[1]),4,0,7); c.fill(); TL.txt(c,'(σ1, σ2)',X(pa[0])+6,Y(pa[1])-8,'#D00000','left'); }
+      { /* Mohr-Coulomb on Mohr's plane: tangent to the circles of diameter [0, σt] and [−σc, 0]; τ = c − σ·tanφ, c = √(σt·σc)/2 */
+        const [m,w2,h2]=TL.cv(el,'mcCv'), lo=Math.min(-sc,s3)*1.1, hi=Math.max(st,s1)*1.1, k2=Math.min((w2-20)/(hi-lo),(h2-30)/Math.max(sc/2,st/2,(s1-s3)/2,Math.sqrt(st*sc)/2,1e-12)), o2=(w2-(hi-lo)*k2)/2-lo*k2, oy2=h2-18, Xm=v=>o2+v*k2, Ym=t=>oy2-t*k2;
+        const sf=(sc-st)/(sc+st), ph=Math.asin(sf), coh=Math.sqrt(st*sc)/2, tn=Math.tan(ph);
+        m.strokeStyle='#999'; m.lineWidth=1; m.beginPath(); m.moveTo(4,oy2); m.lineTo(w2-4,oy2); m.moveTo(Xm(0),4); m.lineTo(Xm(0),oy2+4); m.stroke(); TL.txt(m,'σ',w2-8,oy2-8,'#555'); TL.txt(m,'τ',Xm(0)+8,8,'#555');
+        m.setLineDash([4,3]); m.strokeStyle='#E07000'; for(const [cc,r] of [[st/2,st/2],[-sc/2,sc/2]]){ m.beginPath(); m.arc(Xm(cc),oy2,r*k2,Math.PI,2*Math.PI); m.stroke(); } m.setLineDash([]);
+        m.lineWidth=1.5; m.beginPath(); const sA=lo, sB=coh/Math.max(tn,1e-9); m.moveTo(Xm(sA),Ym(coh-sA*tn)); m.lineTo(Xm(Math.min(sB,hi)),Ym(Math.max(0,coh-Math.min(sB,hi)*tn))); m.stroke();
+        const fails=nmc<1; m.strokeStyle='#D00000'; m.fillStyle=fails?'rgba(255,0,0,.15)':'rgba(255,0,0,.06)'; m.beginPath(); m.arc(Xm((s1+s3)/2),oy2,Math.abs(s1-s3)/2*k2,Math.PI,2*Math.PI); m.fill(); m.stroke();
+        TL.txt(m,`φ = ${fmtNum(ph*180/Math.PI,'f',1)}°, c = ${fq('stress',coh)}`,Xm(0)-6,Ym(coh)-8,'#E07000','right'); }
       // model check
       const mo=el.querySelector('#fMod'), S=ensureRes(); if(!S){ mo.innerHTML='<p class="tnote">Analyze the model (it must be stable) to check its members.</p>'; return; }
       const rows=[]; for(const r of S.recs){ let best={v:0,x:0,y:0}; const n=Math.max(8,Math.min(64,Math.ceil(r.L/.05)));
