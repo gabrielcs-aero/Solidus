@@ -2316,7 +2316,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
     ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>l==='DXF...'?[l,'vexp:dxf']:l==='SVG...'?[l,'vexp:svg']:[l,null,'',true])]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
-  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Unit-Load Method and Strain Energy...','tool:ulm'],['Torsion...','tool:tors'],['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
+  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Unit-Load Method and Strain Energy...','tool:ulm'],['Force Method...','tool:fm'],['Torsion...','tool:tors'],['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
   if(name==='options') return [['Analysis',null,'',false,'',[['Linear Elastic','noop','',true,'chk']]],'-',
     ['Support and Hinge Display Size',null,'',false,'',sizes('suphinge',o.sup)],['Load Display Size',null,'',false,'',sizes('load',o.load)],['Text Display Size',null,'',false,'',sizes('text',o.text)],'-',
     ['Add static load results to load-train envelope','opt:envStatic','',false,o.envStatic?'chk':''],'-',['Save analysis result neutral file',null,'',true],'-',
@@ -2342,7 +2342,7 @@ function menuClick(e){ const b=e.target.closest('[data-mact]'); if(!b||b.disable
   else if(a==='size'){ if(p==='suphinge'){ M.opt.sup=q; M.opt.hinge=q; } else M.opt[p]=q; save(); draw(); }
   else if(a==='import') fileImport(); else if(a==='print') printModel();
   else if(a==='struct'){ commit(()=>{ M.opt.truss=p==='truss'; }); ui.msg=M.opt.truss?'Truss analysis: every joint is pinned and members carry axial force only. Apply loads at the nodes.':'Frame analysis.'; renderTop(); }
-  else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,fail:toolFailure,comp:toolComposite,obl:toolOblique,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,ulm:toolUnitLoad,tors:toolTorsion,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
+  else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,fail:toolFailure,comp:toolComposite,obl:toolOblique,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,ulm:toolUnitLoad,fm:toolForceMethod,tors:toolTorsion,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
   else if(a==='units') dlgUnits(); else if(a==='sign') dlgSign(); else if(a==='about') dlgAbout(); else if(a==='totals') dlgTotals(); else if(a==='limits') dlgLimits();
   else if(a==='new') fileNew(); else if(a==='open') fileOpen(); else if(a==='save') fileSave(); else if(a==='clip') exportClip(); else if(a==='vexp') exportVector(p); else if(a==='lines') exportLines(p); }
 $('#menu').addEventListener('click',menuClick); $('#menu2').addEventListener('click',menuClick);
@@ -3044,6 +3044,87 @@ function toolUnitLoad(){ const S=ensureRes(); if(!S){ msgBox('Unit-Load Method\n
         <table class="mt fbt"><tr><th>Member</th><th>∫N²/2EA</th><th>∫M²/2EI</th>${hasV?'<th>∫V²/2GAs</th>':''}<th>U (kN·m)</th></tr>${R.rows.map(o=>{ const zu=v=>v<=1e-12*R.U?0:v; return `<tr><td>${o.r.m.id}</td><td>${e4(zu(o.UN))}</td><td>${e4(zu(o.UM))}</td>${hasV?`<td>${e4(zu(o.UV))}</td>`:''}<td>${e4(zu(o.UN+o.UM+o.UV))}</td></tr>`; }).join('')}${R.spr.length?`<tr><td>springs</td><td colspan="${2+(hasV?1:0)}">ΣF²/2k</td><td>${e4(R.spr.reduce((s,o)=>s+o.U,0))}</td></tr>`:''}</table>
         <p style="margin:4px 0">U = <b>${e4(R.U)} kN·m</b>; external work W = ½·ΣP·Δ (nodal loads, distributed loads ½∫q·v dx, end moments) = <b>${e4(R.W)} kN·m</b>${R.thermal||R.settle?` (U ≠ W here: ${[R.thermal?'thermal loads':'',R.settle?'support movements':''].filter(Boolean).join(' and ')} do work that is not in W)`:Math.abs(R.U-R.W)<=1e-6*Math.max(R.U,1e-300)?' ✓ U = W (Clapeyron)':''}.</p>`; };
     el.querySelector('#ulN').onchange=run; el.querySelector('#ulD').onchange=run; run(); }); }
+
+/* ---- Force method (flexibility method). Redundants X are chosen among the support reactions, the bending moments at member ends (a hinge
+   is inserted there) and, in trusses, the axial forces of members (the member is cut). Releasing them gives the statically determinate
+   primary structure. With the primary under the loads (N₀, M₀, V₀) and under each unit redundant (n_i, m_i, v_i):
+   δ_i0 = Σ∫(N₀n_i/EA + M₀m_i/EI + V₀v_i/GAs)dx + thermal + springs − ΣR̄_i·Δs,  f_ij = Σ∫(n_in_j/EA + m_im_j/EI + v_iv_j/GAs)dx + springs
+   (+ L/EA of a cut member, + α·ΔT·L in its δ). Compatibility: Σ_j f_ij·X_j + δ_i0 = Δ_i (0, or the prescribed movement at a released
+   support). Then N = N₀ + ΣX_j·n_j and M = M₀ + ΣX_j·m_j. The primary is analyzed by the same solver, which for a determinate structure is
+   plain statics. ---- */
+function fmCandidates(S){ const out=[], truss=!!M.opt.truss, deg=new Map(); M.members.forEach(m=>{ deg.set(m.i,(deg.get(m.i)||0)+1); deg.set(m.j,(deg.get(m.j)||0)+1); });
+  for(const n of M.nodes){ const k=S.idx.get(n.id); if(k==null||!S.used[k]||!n.sup) continue; const sp=n.sup, full=sp.x===1&&sp.y===1&&sp.r===1, th=(full?0:sp.ang||0)*Math.PI/180, pr=th?'′':'';
+    [['x',0],['y',1],['r',2]].forEach(([key,d])=>{ if(sp[key]!==1||(truss&&d===2)) return;
+      out.push({t:'R',node:n.id,d,key,full,ax:d===2?null:d===0?[Math.cos(th),Math.sin(th)]:[-Math.sin(th),Math.cos(th)],lab:d===2?`support moment at node ${n.id}`:`reaction R${'xy'[d]}${pr} at node ${n.id}`,pri:(full?2:0)+(d===2?-1:0)}); }); }
+  if(!truss) for(const m of M.members){ for(const [end,nid,rel] of [[0,m.i,m.hi],[1,m.j,m.hj]]){ const nd=nodeById(nid); if(rel||nd.hinge) continue; if((deg.get(nid)||0)<2&&!(nd.sup&&nd.sup.r===1)) continue;
+      out.push({t:'Mend',mid:m.id,end,node:nid,lab:`moment M at member ${m.id}, node ${nid} end`,pri:3}); } }
+  else for(const m of M.members) out.push({t:'Ncut',mid:m.id,lab:`axial force N of member ${m.id}`,pri:3});
+  out.forEach((c,i)=>{ c.key2=`${c.t}:${c.node??''}:${c.d??''}:${c.mid??''}:${c.end??''}`; c.i=i; }); return out; }
+function fmPrimary(cands,loads){ const c=JSON.parse(JSON.stringify(M));
+  if(!loads){ c.nodes.forEach(n=>{ n.load=null; if(n.sup) n.sup.pr=false; }); c.members.forEach(m=>{ m.ld={u:null,l:null,t:null,e:null}; }); }
+  for(const x of cands){ if(x.t==='R'){ const n=c.nodes.find(o=>o.id===x.node); if(x.full) n.sup.ang=0; n.sup[x.key]=0; }
+    else if(x.t==='Mend'){ const m=c.members.find(o=>o.id===x.mid); if(x.end) m.hj=true; else m.hi=true; }
+    else c.members=c.members.filter(o=>o.id!==x.mid); }
+  return c; }
+function fmUnitModel(cands,x){ const c=fmPrimary(cands,false), add=(nid,fx,fy,mz)=>{ const id='fm_'+nid; let it=c.lists.nodal.find(o=>o.id===id); const n=c.nodes.find(o=>o.id===nid);
+    if(!it){ it={id,name:'1',fx:0,fy:0,mz:0}; c.lists.nodal.push(it); n.load=id; } it.fx+=fx; it.fy+=fy; it.mz+=mz; };
+  if(x.t==='R'){ if(x.d===2) add(x.node,0,0,1); else add(x.node,x.ax[0],x.ax[1],0); }
+  else if(x.t==='Mend'){ const m=c.members.find(o=>o.id===x.mid); c.lists.endm.push({id:'fm_e',name:'1',ma:x.end?0:1,mb:x.end?1:0}); m.ld.e='fm_e'; add(x.node,0,0,-1); }
+  else { const m=M.members.find(o=>o.id===x.mid), a=nodeById(m.i), b=nodeById(m.j), L=Math.hypot(b.x-a.x,b.y-a.y), u=[(b.x-a.x)/L,(b.y-a.y)/L]; add(m.i,u[0],u[1],0); add(m.j,-u[0],-u[1],0); }
+  return c; }
+function forceMethod(S,X){ const cl=classify(M,S), g=cl.g; if(!(g>0)) return {g,msg:g===0?'The structure is statically determinate: it has no redundants.':'The structure is unstable.'};
+  const P0=analyze(fmPrimary(X,true)); if(!P0.ok) return {g,err:`The primary structure is unstable (${P0.error}). Choose other redundants.`};
+  const g2=classify(fmPrimary(X,true),P0).g; if(g2!==0) return {g,err:`The primary structure is still ${g2>0?`indeterminate (degree ${g2})`:'unstable'}: choose ${g} redundants that leave it stable.`};
+  const units=X.map(x=>{ const Su=analyze(fmUnitModel(X,x)); if(!Su.ok) return null; let sc=1;
+    if(x.t==='Mend'){ const r=Su.rm.get(x.mid); const v=r.val('M',x.end?r.L:0); sc=Math.abs(v)>1e-12?1/v:1; }
+    return {S:Su,sc}; });
+  if(units.some(u=>!u)) return {g,err:'A unit case of the primary structure cannot be analyzed.'};
+  const n=X.length, f=[...Array(n)].map(()=>new Array(n).fill(0)), d0=new Array(n).fill(0), Dl=new Array(n).fill(0), parts=[...Array(n)].map(()=>({N:0,M:0,V:0,T:0,K:0,S:0,C:0}));
+  const terms=(Sa,sa,Sb,sb,acc)=>{ let N=0,Mm=0,V=0; for(const r of Sa.recs){ const q=Sb.rm.get(r.m.id), L=r.L, GAs=r.phi>1e-12?12*r.EI/(r.phi*L*L):null;
+      N+=gInt(L,x=>r.N(x)*q.N(x))/r.EA; Mm+=gInt(L,x=>r.Mf(x)*q.Mf(x))/r.EI; if(GAs) V+=gInt(L,x=>r.V(x)*q.V(x))/GAs; }
+    let K=0; for(const [i,k] of P0.spr) if(k>0) K+=k*supAxesD(Sa,i)*supAxesD(Sb,i); return {N:N*sa*sb,M:Mm*sa*sb,V:V*sa*sb,K:K*sa*sb}; };
+  for(let i=0;i<n;i++){ const ui=units[i];
+    const t0=terms(P0,1,ui.S,ui.sc); let T=0; for(const r of P0.recs){ const th=memThermal(r), q=ui.S.rm.get(r.m.id); if(th.Tcg) T+=gInt(r.L,x=>q.N(x))*(r.mat.alpha||0)*th.Tcg*ui.sc; if(th.kap) T+=gInt(r.L,x=>q.Mf(x))*th.kap*ui.sc; }
+    let Sm=0; for(let k=0;k<P0.nd;k++) if(P0.fixed[k]===1&&P0.pres[k]) Sm-=ui.S.R[k]*ui.sc*P0.pres[k];
+    let C=0; const xi=X[i]; if(xi.t==='Ncut'){ const m=M.members.find(o=>o.id===xi.mid), r=S.rm.get(m.id), th=memThermal(r); C=(r.mat.alpha||0)*th.Tcg*r.L; }
+    parts[i]={N:t0.N,M:t0.M,V:t0.V,K:t0.K,T,S:Sm,C}; d0[i]=t0.N+t0.M+t0.V+t0.K+T+Sm+C;
+    if(xi.t==='R'){ const nd=nodeById(xi.node); if(nd.sup.pr){ const pv=[nd.sup.dx||0,nd.sup.dy||0,nd.sup.rz||0][xi.d]; Dl[i]=pv; } }
+    for(let j=i;j<n;j++){ const t=terms(ui.S,ui.sc,units[j].S,units[j].sc); f[i][j]=f[j][i]=t.N+t.M+t.V+t.K; }
+    if(xi.t==='Ncut'){ const r=S.rm.get(xi.mid); f[i][i]+=r.L/r.EA; } }
+  const A=f.map((row,i)=>[...row,Dl[i]-d0[i]]); for(let i=0;i<n;i++){ let p=i; for(let r=i+1;r<n;r++) if(Math.abs(A[r][i])>Math.abs(A[p][i])) p=r; [A[i],A[p]]=[A[p],A[i]]; if(Math.abs(A[i][i])<1e-300) return {g,err:'The flexibility matrix is singular.'};
+    for(let r=0;r<n;r++){ if(r===i) continue; const q=A[r][i]/A[i][i]; for(let c=i;c<=n;c++) A[r][c]-=q*A[i][c]; } }
+  const Xv=A.map((r,i)=>r[n]/r[i]);
+  const exact=X.map(x=>{ if(x.t==='R'){ const k=S.idx.get(x.node); return S.R[3*k+x.d]; } const r=S.rm.get(x.mid); return x.t==='Mend'?r.val('M',x.end?r.L:0):r.N(r.L/2); });
+  const ends=S.recs.map(r=>{ const p=P0.rm.get(r.m.id), fin=x=>(p?p.val('M',x):0)+units.reduce((s,u,j)=>{ const q=u.S.rm.get(r.m.id); return s+(q?Xv[j]*u.sc*q.val('M',x):0); },0), finN=x=>(p?p.N(x):0)+units.reduce((s,u,j)=>{ const q=u.S.rm.get(r.m.id); return s+(q?Xv[j]*u.sc*q.N(x):0); },0)+X.reduce((s,x,j)=>s+(x.t==='Ncut'&&x.mid===r.m.id?Xv[j]:0),0);
+    return {r,M0:fin(0),M1:fin(r.L),A0:r.val('M',0),A1:r.val('M',r.L),N:finN(r.L/2),AN:r.N(r.L/2)}; });
+  return {g,f,d0,Dl,parts,X:Xv,exact,ends,P0,units}; }
+function toolForceMethod(){ const S=ensureRes(); if(!S){ msgBox('Force Method\n\nThe model must be analyzed first (it is unstable or incomplete).'); return; }
+  const cands=fmCandidates(S), cl=classify(M,S), g=cl.g; if(!(g>0)){ msgBox(`Force Method\n\n${cl.cls} (${cl.formula}). The force method needs a statically indeterminate structure.`); return; }
+  /* automatic choice: greedy over the candidates in order of preference, keeping each release that leaves the primary stable */
+  const auto=()=>{ const chosen=[]; for(const c of [...cands].sort((a,b)=>a.pri-b.pri||b.i-a.i)){ if(chosen.length>=g) break; const tr=[...chosen,c], P=analyze(fmPrimary(tr,true)); if(P.ok&&classify(fmPrimary(tr,true),P).g===g-tr.length) chosen.push(c); } return chosen; };
+  let sel=ui.fmSel&&ui.fmSel.g===g?cands.filter(c=>ui.fmSel.keys.includes(c.key2)):auto(); if(sel.length!==g) sel=auto();
+  const body=`<p style="margin:0">${cl.cls}: ${cl.formula}. Choose ${g} redundant${g>1?'s':''} X; releasing them must leave a stable, statically determinate primary structure.</p>
+    <div id="fmC" style="display:flex;flex-wrap:wrap;gap:2px 14px;margin:4px 0">${cands.map(c=>`<label class="ck"><input type="checkbox" data-fm="${c.i}"${sel.includes(c)?' checked':''}> ${c.lab}</label>`).join('')}</div>
+    <div class="btnrow" style="justify-content:flex-start"><button class="pb" data-fmauto>Automatic choice</button></div><div id="fmOut"></div>`;
+  toolDlg('Force Method',body,el=>{ const run=()=>{ const X=cands.filter(c=>el.querySelector(`[data-fm="${c.i}"]`).checked); ui.fmSel={g,keys:X.map(c=>c.key2)}; const out=el.querySelector('#fmOut');
+      if(X.length!==g){ out.innerHTML=`<p class="tnote">${X.length} chosen; choose exactly ${g}.</p>`; return; }
+      const R=forceMethod(S,X); if(R.err||R.msg){ out.innerHTML=`<p class="tnote">${esc(R.err||R.msg)}</p>`; return; }
+      const e4=v=>fmtNum(v,'e',4), sub=i=>String(i+1).split('').map(d=>'₀₁₂₃₄₅₆₇₈₉'[d]).join(''), un=x=>x.t==='R'?(x.d===2?'kN·m':'kN'):x.t==='Mend'?'kN·m':'kN';
+      const hasV=S.recs.some(r=>r.phi>1e-12);
+      const dRow=(i)=>{ const p=R.parts[i], bits=[['∫N₀n/EA',p.N],['∫M₀m/EI',p.M],['∫V₀v/GAs',p.V],['springs',p.K],['thermal',p.T],['−ΣR̄·Δs',p.S],['α·ΔT·L (cut member)',p.C]].filter(([,v])=>Math.abs(v)>1e-14); return bits.length===1?bits[0][0]:bits.map(([n,v])=>`${n} = ${e4(v)}`).join(' + ')||'0'; };
+      const ref=Math.max(...R.exact.map(Math.abs),1e-12), ok=R.X.every((v,i)=>Math.abs(v-R.exact[i])<=1e-6*ref);
+      out.innerHTML=`<h5 class="fbh">Primary structure and redundants</h5><div class="feq">${X.map((x,i)=>`<div>X${sub(i)} = ${x.lab} (${x.t==='R'?'removed support; a unit force/couple there':x.t==='Mend'?'a hinge inserted; a unit pair of moments':'member cut; a unit pair of forces'})</div>`).join('')}</div>
+        <h5 class="fbh">Displacements of the primary structure under the loads (δ<sub>i0</sub>)</h5><div class="feq">${X.map((x,i)=>`<div>δ${sub(i)}₀ = ${dRow(i)} = <b>${e4(R.d0[i])}</b></div>`).join('')}</div>
+        <h5 class="fbh">Flexibility coefficients f<sub>ij</sub> = Σ∫(n<sub>i</sub>n<sub>j</sub>/EA + m<sub>i</sub>m<sub>j</sub>/EI${hasV?' + v<sub>i</sub>v<sub>j</sub>/GAs':''})dx${R.P0.spr.some(([i,k])=>k>0)?' + springs':''}${X.some(x=>x.t==='Ncut')?' (+ L/EA of a cut member on the diagonal)':''}</h5>
+        <table class="mt fbt"><tr><th></th>${X.map((x,j)=>`<th>X${sub(j)}</th>`).join('')}</tr>${R.f.map((row,i)=>`<tr><td>f${sub(i)}ⱼ</td>${row.map(v=>`<td>${e4(v)}</td>`).join('')}</tr>`).join('')}</table>
+        <h5 class="fbh">Compatibility equations</h5><div class="feq">${X.map((x,i)=>`<div>${R.f[i].map((v,j)=>`${j?(v<0?' − ':' + '):(v<0?'−':'')}${e4(Math.abs(v))}·X${sub(j)}`).join('')} ${R.d0[i]<0?'−':'+'} ${e4(Math.abs(R.d0[i]))} = ${e4(R.Dl[i])}${R.Dl[i]?' (prescribed movement)':''}</div>`).join('')}</div>
+        <table class="mt fbt"><tr><th>Redundant</th><th>force method</th><th>stiffness method</th></tr>${X.map((x,i)=>`<tr><td>X${sub(i)}: ${x.lab}</td><td><b>${fmtNum(R.X[i],'f',4)}</b> ${un(x)}</td><td>${fmtNum(R.exact[i],'f',4)} ${un(x)}</td></tr>`).join('')}</table>
+        <p style="margin:4px 0">${ok?'The redundants equal the stiffness solution ✓':'The redundants differ from the stiffness solution.'}</p>
+        <h5 class="fbh">Final internal forces: N = N₀ + ΣX<sub>j</sub>·n<sub>j</sub>, M = M₀ + ΣX<sub>j</sub>·m<sub>j</sub></h5>
+        <table class="mt fbt"><tr><th>Member</th>${M.opt.truss?'<th>N</th><th>stiffness</th>':'<th>M at start</th><th>M at end</th><th>stiffness (start, end)</th>'}</tr>${R.ends.map(o=>M.opt.truss?`<tr><td>${o.r.m.id}</td><td>${fq('force',o.N)}</td><td>${fq('force',o.AN)}</td></tr>`:`<tr><td>${o.r.m.id}</td><td>${fq('moment',o.M0)}</td><td>${fq('moment',o.M1)}</td><td>${fq('moment',o.A0)}, ${fq('moment',o.A1)}</td></tr>`).join('')}</table>
+        <p class="tnote">Integrals in kN and m (δ and f in m or rad per unit of X). A unit redundant is a force of 1 kN, a couple of 1 kN·m or a pair of them; X is the reaction on the structure along the support axis, the bending moment at the member end (Ftool's convention: lower fibers in tension) or the axial force (tension positive).</p>`; };
+    el.addEventListener('change',e=>{ if(e.target.dataset.fm!=null) run(); });
+    el.querySelector('[data-fmauto]').onclick=()=>{ const a=auto(); cands.forEach(c=>{ el.querySelector(`[data-fm="${c.i}"]`).checked=a.includes(c); }); run(); }; run(); }); }
 
 /* ---- Torsion: circular shafts in segments (solid or hollow), τmax = T·c/J, φ = T·L/(G·J), J = π(d⁴ − di⁴)/32; and thin-walled closed
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */
