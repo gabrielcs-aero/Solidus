@@ -7,7 +7,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
   if(name==='file') return [['About FOpenTool','about'],['Upgrade...',null,'',true],['Sign Convention','sign'],'-',
     ['New...','new','Ctrl+N'],['Open...','open','Ctrl+O'],['Save','save','Ctrl+S'],['Save as...','save'],'-',['Import Properties...','import'],'-',
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
-    ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>{ const f={'DXF...':'dxf','SVG...':'svg','PDF...':'pdf','Encapsulated PostScript...':'eps','PostScript...':'ps'}[l]; return f?[l,'vexp:'+f]:[l,null,'',true]; })]],
+    ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...','PNG Image...'].map(l=>{ const f={'DXF...':'dxf','SVG...':'svg','PDF...':'pdf','Encapsulated PostScript...':'eps','PostScript...':'ps','PNG Image...':'png'}[l]; return f?[l,'vexp:'+f]:[l,null,'',true]; })]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
   if(name==='tools'){ const sub=(l,k)=>[l,null,'',false,null,k]; return [
     sub('Stress and Strain',[["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail']]),
@@ -44,6 +44,6 @@ function menuClick(e){ const b=e.target.closest('[data-mact]'); if(!b||b.disable
   else if(a==='struct'){ commit(()=>{ M.opt.truss=p==='truss'; }); ui.msg=M.opt.truss?'Truss analysis: every joint is pinned and members carry axial force only. Apply loads at the nodes.':'Frame analysis.'; renderTop(); }
   else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,ros:toolRosette,fail:toolFailure,comp:toolComposite,obl:toolOblique,sc:toolShearCenter,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,ulm:toolUnitLoad,fm:toolForceMethod,tors:toolTorsion,pv:toolVessel,cb:toolCurved,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
   else if(a==='units') dlgUnits(); else if(a==='sign') dlgSign(); else if(a==='about') dlgAbout(); else if(a==='totals') dlgTotals(); else if(a==='limits') dlgLimits();
-  else if(a==='new') fileNew(); else if(a==='open') fileOpen(); else if(a==='save') fileSave(); else if(a==='clip') exportClip(); else if(a==='vexp') exportVector(p); else if(a==='lines') exportLines(p); }
+  else if(a==='new') fileNew(); else if(a==='open') fileOpen(); else if(a==='save') fileSave(); else if(a==='clip') exportClip(); else if(a==='vexp'){ if(p==='png') savePNG($('#cv'),(fileName||'model')+'.png'); else exportVector(p); } else if(a==='lines') exportLines(p); }
 $('#menu').addEventListener('click',menuClick); $('#menu2').addEventListener('click',menuClick);
 

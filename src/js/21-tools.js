@@ -1,7 +1,16 @@
 /* ================= Tools menu: Mechanics of Solids calculators (beyond Ftool) =================
    Each tool is a dialog that recomputes as you type and writes every formula with the numbers substituted. Inputs and outputs use the
    units chosen in Units & Number Formatting (internal kN, m). Tools that need the model's results analyze it when they open. */
-function toolDlg(title,body,mount){ dlg(title,body,el=>{ $('.dlg').classList.add('wide'); if(mount) mount(el); }); }
+function toolDlg(title,body,mount){ dlg(title,body,el=>{ $('.dlg').classList.add('wide'); if(mount) mount(el); canvasExport(el,title); }); }
+/* Every diagram (canvas) of a dialog gets a PNG button; the image is the canvas at device resolution on white */
+const slug=t=>String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'diagram';
+async function savePNG(c,name){ const b=await new Promise(r=>c.toBlob(r,'image/png')); if(!b) return; ui.msg=await saveFile(name,new Uint8Array(await b.arrayBuffer()),'image/png'); renderTop(); }
+function canvasExport(el,title){ el.querySelectorAll('canvas').forEach((c,i)=>{ if(c.dataset.exp) return; c.dataset.exp='1'; const w=document.createElement('div');
+    w.style.cssText=`position:relative;display:${/%/.test(c.style.width)?'block':'inline-block'};vertical-align:top`; c.replaceWith(w); w.appendChild(c);
+    const b=document.createElement('button'); b.className='pb'; b.textContent='PNG'; b.title='Save this diagram as a PNG image'; b.style.cssText='position:absolute;top:2px;right:2px;min-width:0;height:19px;padding:0 5px;font-size:10.5px;opacity:.8';
+    b.onclick=()=>savePNG(c,`${slug(title)}${i?'-'+(i+1):''}.png`); w.appendChild(b); }); }
+{ const b=document.createElement('button'); b.className='pb'; b.textContent='PNG'; b.title='Save the section view as a PNG image'; b.style.cssText='position:absolute;top:2px;right:2px;min-width:0;height:19px;padding:0 5px;font-size:10.5px;opacity:.8;z-index:1';
+  b.onclick=()=>savePNG($('#scv'),'section-stresses.png'); $('#ssv').appendChild(b); }
 const TL={
   inp:(k,lab,v,u,w=78)=>`<label class="ti"><span>${lab}</span><input data-k="${k}" value="${v}" style="width:${w}px"><span class="tu">${u||''}</span></label>`,
   num:s=>pnum(s),
