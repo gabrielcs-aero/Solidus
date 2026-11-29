@@ -9,7 +9,14 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
     ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>l==='DXF...'?[l,'vexp:dxf']:l==='SVG...'?[l,'vexp:svg']:[l,null,'',true])]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
-  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],['Shear Center...','tool:sc'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Unit-Load Method and Strain Energy...','tool:ulm'],['Force Method...','tool:fm'],'-',['Torsion...','tool:tors'],['Pressure Vessels...','tool:pv'],['Curved Beams...','tool:cb'],'-',['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
+  if(name==='tools'){ const sub=(l,k)=>[l,null,'',false,null,k]; return [
+    sub('Stress and Strain',[["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail']]),
+    sub('Cross-Sections',[['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],['Shear Center...','tool:sc']]),'-',
+    ['Axial Deformation...','tool:axial'],
+    sub('Deflection',[['Double Integration...','tool:defl'],['Singularity Functions...','tool:sing'],['Superposition...','tool:sup']]),
+    sub('Energy Methods',[['Unit-Load Method and Strain Energy...','tool:ulm'],['Force Method...','tool:fm']]),
+    sub('Buckling',[['Euler Buckling of Members...','tool:buck'],['Frame Buckling...','tool:fbuck']]),'-',
+    ['Torsion...','tool:tors'],['Pressure Vessels...','tool:pv'],['Curved Beams...','tool:cb']]; }
   if(name==='options') return [['Analysis',null,'',false,'',[['Linear Elastic','noop','',true,'chk']]],'-',
     ['Support and Hinge Display Size',null,'',false,'',sizes('suphinge',o.sup)],['Load Display Size',null,'',false,'',sizes('load',o.load)],['Text Display Size',null,'',false,'',sizes('text',o.text)],'-',
     ['Add static load results to load-train envelope','opt:envStatic','',false,o.envStatic?'chk':''],'-',['Save analysis result neutral file',null,'',true],'-',
