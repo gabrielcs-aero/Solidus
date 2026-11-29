@@ -1,4 +1,4 @@
-# BTF (BetterFTool)
+# BFT (BetterFTool)
 
 An open-source, browser-based program for linear-elastic analysis of two-dimensional frames and trusses. Its interface and workflow follow Ftool (PUC-Rio), so anyone who already uses Ftool can work without relearning. The goal is to match Ftool first and then improve on it.
 
@@ -33,14 +33,14 @@ For developers: the sources are in `src/` (`head.html`, the script in numbered p
 - Axial, shear and bending moment diagrams, deformed configuration (with DX, DY, DU, DV or RZ values at the nodes, as in Ftool), support reactions.
 - Zoom with the mouse wheel; pan by dragging with the middle or right button (or the left button on empty results, or with Space held).
 - Influence lines for axial force, shear and bending moment at any section.
-- Load trains (moving loads) as in Ftool: concentrated loads, single or full/empty car distributed loads, exterior and interior live loads, impact factor. Envelopes of N, V and M along a path of selected members, with Ftool's rules (train in both directions, critical position for every section, static results optionally added), point queries and the member envelope report. In influence-line mode the train is drawn at its critical positions (maximum and minimum) with their values and locations along the path, as in Ftool; BTF finds the exact positions. Paths are measured along their horizontal projection, as in Ftool. In editing mode the current train is drawn above the model.
+- Load trains (moving loads) as in Ftool: concentrated loads, single or full/empty car distributed loads, exterior and interior live loads, impact factor. Envelopes of N, V and M along a path of selected members, with Ftool's rules (train in both directions, critical position for every section, static results optionally added), point queries and the member envelope report. In influence-line mode the train is drawn at its critical positions (maximum and minimum) with their values and locations along the path, as in Ftool; BFT finds the exact positions. Paths are measured along their horizontal projection, as in Ftool. In editing mode the current train is drawn above the model.
 - Ftool's sign conventions (lower fibers, moment drawn on the tension side, configurable).
 - Result scale box and slider, step lines and step values (with Ftool's two step modes: equal parts per member, or steps from the member start), point queries by clicking a member (marked on the diagram with the value, as in Ftool), CSV export of line results.
 
 - Right-click reports for nodes and members, and point queries in the message line, in the same wording as Ftool.
 - Supports, springs, hinges, rigid members, thermal loads (flames and snowflakes) and reaction arrows are drawn as Ftool draws them, measured from Ftool's own vector export.
 
-**Files**: opens and saves Ftool `.ftl` files (format 401, Ftool 4.x), including supports, springs, settlements, hinges, load trains, units and display settings; Ftool opens files saved by BTF. Also BTF `.json` models; Import Properties from either; printing; screen image to the clipboard; Export Model Screen to PNG, SVG, PDF, EPS and PostScript (vector images of the screen) and DXF (the drawing in model coordinates, metres, for CAD).
+**Files**: opens and saves Ftool `.ftl` files (format 401, Ftool 4.x), including supports, springs, settlements, hinges, load trains, units and display settings; Ftool opens files saved by BFT. Also BFT `.json` models; Import Properties from either; printing; screen image to the clipboard; Export Model Screen to PNG, SVG, PDF, EPS and PostScript (vector images of the screen) and DXF (the drawing in model coordinates, metres, for CAD).
 
 **Display and options**: white, gray and black backgrounds; display toggles for loads, values, reactions, numbers and orientation; support/hinge, load and text sizes; units and number formatting with Ftool's unit lists and formats (SI and kN-m presets). The menus, dialogs (Units, Sign Convention, Transform, keyboard input, Totals, Window limits) and messages follow Ftool 4.01.
 
@@ -69,7 +69,7 @@ It has also been compared with Ftool 4.01 itself on the same `.ftl` files: bendi
 
 ## Disclaimer
 
-BTF is an independent project. It is not affiliated with or endorsed by Ftool, Tecgraf, PUC-Rio or Marlin. Ftool is developed by Prof. Luiz Fernando Martha at PUC-Rio.
+BFT is an independent project. It is not affiliated with or endorsed by Ftool, Tecgraf, PUC-Rio or Marlin. Ftool is developed by Prof. Luiz Fernando Martha at PUC-Rio.
 
 ## License
 

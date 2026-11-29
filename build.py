@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build BTF's single-file app from its sources.
+"""Build BFT's single-file app from its sources.
 
     python build.py          join src/head.html, src/js/*.js (in name order) and src/tail.html into index.html
     python build.py --check  exit 1 if index.html is not what the sources build (nothing is written)

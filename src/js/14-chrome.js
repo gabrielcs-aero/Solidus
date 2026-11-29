@@ -26,7 +26,7 @@ function renderTop(){
   $('#cv').style.cursor=ui.res?'default':ui.tool==='select'?'default':'crosshair';
 }
 function updateStatus(){ if(document.activeElement!==$('#vH')) $('#vH').value=fq('len',W/view.s); if(document.activeElement!==$('#vV')) $('#vV').value=fq('len',H/view.s); }
-// BTF (not Ftool): the Material and Section panels follow the selection. When the selected members (or the member cut
+// BFT (not Ftool): the Material and Section panels follow the selection. When the selected members (or the member cut
 // for section stresses) all share a material or section, it becomes the current one, so the panel shows what the stresses use.
 function syncCurFromSel(){ const ms=ui.res==='diag'&&ui.q==='S'&&ui.cut?[memById(ui.cut.mid)].filter(Boolean):selMembers();
   const key=ms.map(m=>m.id).join(','); if(key===ui._selKey) return; ui._selKey=key; if(!ms.length) return;

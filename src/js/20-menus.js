@@ -4,7 +4,7 @@ let openMenu=null;
 function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
   const sizes=(k,cur)=>['S','M','L'].map(s=>[{S:'Small',M:'Medium',L:'Large'}[s],`size:${k}:${s}`,'',false,cur===s?'chk':'']);
   const noRes=!ui.res||ui.res!=='diag'||ui.q==='S'||ui.q==='F'||!RES?.ok;
-  if(name==='file') return [['About BTF','about'],['Upgrade...',null,'',true],['Sign Convention','sign'],'-',
+  if(name==='file') return [['About BFT','about'],['Upgrade...',null,'',true],['Sign Convention','sign'],'-',
     ['New...','new','Ctrl+N'],['Open...','open','Ctrl+O'],['Save','save','Ctrl+S'],['Save as...','save'],'-',['Import Properties...','import'],'-',
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
     ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...','PNG Image...'].map(l=>{ const f={'DXF...':'dxf','SVG...':'svg','PDF...':'pdf','Encapsulated PostScript...':'eps','PostScript...':'ps','PNG Image...':'png'}[l]; return f?[l,'vexp:'+f]:[l,null,'',true]; })]],
@@ -20,7 +20,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
   if(name==='options') return [['Analysis',null,'',false,'',[['Linear Elastic','noop','',true,'chk']]],'-',
     ['Support and Hinge Display Size',null,'',false,'',sizes('suphinge',o.sup)],['Load Display Size',null,'',false,'',sizes('load',o.load)],['Text Display Size',null,'',false,'',sizes('text',o.text)],'-',
     ['Add static load results to load-train envelope','opt:envStatic','',false,o.envStatic?'chk':''],'-',['Save analysis result neutral file',null,'',true],'-',
-    ['Structure Type (BTF)',null,'',false,'',[['Frame: members carry N, V and M','struct:frame','',false,o.truss?'':'chk'],['Truss: pinned joints, axial force only','struct:truss','',false,o.truss?'chk':'']]],'-',
+    ['Structure Type (BFT)',null,'',false,'',[['Frame: members carry N, V and M','struct:frame','',false,o.truss?'':'chk'],['Truss: pinned joints, axial force only','struct:truss','',false,o.truss?'chk':'']]],'-',
     ['Units & Number Formatting...','units']];
   return [['White Background','bg:white','',false,d.bg==='white'?'chk':''],['Gray Background','bg:gray','',false,d.bg==='gray'?'chk':''],['Black Background','bg:black','',false,d.bg==='black'?'chk':''],['Black Foreground','bg:mono','',false,d.bg==='mono'?'chk':''],'-',
     ...[['Dimension Lines','dims'],['Member Orientation','orient'],['Supports','sups'],'-',['Loading while Editing','loadEdit'],['Loading with Results','loadRes'],['Load/Spring Values','loadVal'],'-',['Result Values','resVal'],'-',['Step Lines','stepLines'],['Step Values','stepVal'],'-',['Transversal Values','transv'],['Bending Moment Sign','mSign'],'-',['Reactions','reac'],['Reaction Values','reacVal'],'-',['Node Numbers','nodeNum'],['Member Numbers','memNum']]

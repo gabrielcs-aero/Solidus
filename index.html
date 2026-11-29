@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BTF</title>
+<title>BFT</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: a classic Windows engineering window. Menu bar, three control rulers, edit toolbar on the left, drawing canvas, attribute panel on the right, coordinate bar at the bottom. Single light look on purpose (the Display menu switches the canvas background). */
@@ -164,7 +164,7 @@ button,input,select{font:inherit;color:inherit}
     <button data-menu="file" aria-haspopup="true" aria-expanded="false">File</button>
     <button data-menu="options" aria-haspopup="true" aria-expanded="false">Options</button>
     <button data-menu="display" aria-haspopup="true" aria-expanded="false">Display</button>
-    <button data-menu="tools" aria-haspopup="true" aria-expanded="false" title="Mechanics of Solids tools (BTF)">Tools</button>
+    <button data-menu="tools" aria-haspopup="true" aria-expanded="false" title="Mechanics of Solids tools (BFT)">Tools</button>
   </div>
   <div class="tb">
     <button class="ib" id="bNew" title="New"></button>
@@ -193,8 +193,8 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" data-panel="lin" title="Linear Loading"></button>
     <button class="ib" data-panel="therm" title="Thermal Loading"></button>
     <span class="sep"></span>
-    <button class="tl act" id="bLCase" title="Load Cases (BTF: not in the free Ftool 4.01)">Load<br>Case</button>
-    <button class="tl act" id="bLCmb" title="Load Combinations (BTF: not in the free Ftool 4.01)">Load<br>Cmb</button>
+    <button class="tl act" id="bLCase" title="Load Cases (BFT: not in the free Ftool 4.01)">Load<br>Case</button>
+    <button class="tl act" id="bLCmb" title="Load Combinations (BFT: not in the free Ftool 4.01)">Load<br>Cmb</button>
     <button class="tl act" id="bTrain" title="Load Train">Load<br>Train</button>
     <span id="modeBox" style="display:flex;align-items:center;gap:4px"></span>
     <span class="spacer"></span>
@@ -209,7 +209,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" data-q="M" title="Bending Moment"></button>
     <button class="ib" data-q="D" title="Deformed Configuration"></button>
     <select id="defComp" title="Deformed configuration component shown with values" aria-label="Deformed component" style="width:44px;height:22px;border:1px solid var(--chrome-line);background:#fff"><option value="none" title="No values">—</option><option value="Dx" title="Horizontal displacement values">DX</option><option value="Dy" title="Vertical displacement values">DY</option><option value="Du" title="Axial displacement values">DU</option><option value="Dv" title="Transversal displacement values">DV</option><option value="Rz" title="Rotation values">RZ</option></select>
-    <button class="ib" id="bAnim" title="Animate the deformed configuration (BTF)"></button>
+    <button class="ib" id="bAnim" title="Animate the deformed configuration (BFT)"></button>
     <button class="ib" data-q="S" title="Section Stresses (normal and shear stresses in a cross-section)"></button>
     <button class="ib" data-q="F" title="Free-Body Diagram (external forces, reactions and equilibrium equations)"></button>
     <button class="ib" id="bIlPick" title="Select a section for the influence line" hidden></button>
@@ -259,7 +259,7 @@ button,input,select{font:inherit;color:inherit}
 <script>
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const LS='btf.v2', LS_OLDS=['fopentool.v2','barra.ftool.v2'];   /* earlier names of the app (FOpenTool, Barra): their saves are still read */
+const LS='bft.v2', LS_OLDS=['btf.v2','fopentool.v2','barra.ftool.v2'];   /* earlier names of the app (BTF, FOpenTool, Barra): their saves are still read */
 
 /* ================= Icons (drawn for this app) ================= */
 const IC={
@@ -361,7 +361,7 @@ const UC={
   stress:['Stress',{MPa:1000,'kN/m²':1,'kN/cm²':1e4,GPa:1e6},'MPa',['f',2]],
   nu:['Poisson ratio',{'':1},'',['f',2]],
 };
-// Groups of the Units dialog, in Ftool's order. Stress is BTF's own (section stresses).
+// Groups of the Units dialog, in Ftool's order. Stress is BFT's own (section stresses).
 const UC_GROUPS=[['len','disp','rot'],['sec','area','inertia'],['force','moment','dist','temp'],['E','gamma','alpha'],['spring','rspring'],['ilF','ilM'],['stress']];
 const UNAME={m:'meter [ m ]',cm:'centimeter [ cm ]',mm:'millimeter [ mm ]',rad:'radian [ rad ]',deg:'degree [ deg ]',kN:'kilo-Newton [ kN ]',N:'Newton [ N ]',tf:'ton (weight) [ tf ]','°C':'centigrade [ °C ]',
   'kN/m²':'kilo-Pascal [ kN/m² ]',Pa:'Pascal [ Pa (N/m²) ]',GPa:'giga-Pascal [ GPa (kN/mm²) ]',MPa:'mega-Pascal [ MPa (N/mm²) ]','m⁴':'[ m^4 ]','cm⁴':'[ cm^4 ]','mm⁴':'[ mm^4 ]','/°C':'[ 1/°C ]','':'[  ]'};
@@ -1705,7 +1705,7 @@ function resMsgBase(){ const nm={N:'axial force',V:'shear force',M:'bending mome
     return ui.ilPick?`Indicate a member section for which to display a ${nm} influence line.`:`Select a point on a member to get the ${nm} influence line value.`; }
   return `Select a point on a member to get ${nm} result.`; }
 
-/* ================= Load cases and combinations (a BTF improvement: these buttons are disabled in the free Ftool 4.01) =================
+/* ================= Load cases and combinations (a BFT improvement: these buttons are disabled in the free Ftool 4.01) =================
    The current load case lives in the model (node.load, member.ld), so every load panel edits it; the other cases are kept as snapshots in
    M.lcases[k].snap and swapped in by lcSwitch(). A combination is Σ f_k·(case k): every result is linear in the loads, so its displacements,
    reactions, member end forces and member loads are the sums of the cases', and memberFns() rebuilds the member functions from them.
@@ -1787,7 +1787,7 @@ function renderTop(){
   $('#cv').style.cursor=ui.res?'default':ui.tool==='select'?'default':'crosshair';
 }
 function updateStatus(){ if(document.activeElement!==$('#vH')) $('#vH').value=fq('len',W/view.s); if(document.activeElement!==$('#vV')) $('#vV').value=fq('len',H/view.s); }
-// BTF (not Ftool): the Material and Section panels follow the selection. When the selected members (or the member cut
+// BFT (not Ftool): the Material and Section panels follow the selection. When the selected members (or the member cut
 // for section stresses) all share a material or section, it becomes the current one, so the panel shows what the stresses use.
 function syncCurFromSel(){ const ms=ui.res==='diag'&&ui.q==='S'&&ui.cut?[memById(ui.cut.mid)].filter(Boolean):selMembers();
   const key=ms.map(m=>m.id).join(','); if(key===ui._selKey) return; ui._selKey=key; if(!ms.length) return;
@@ -2377,7 +2377,7 @@ let openMenu=null;
 function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
   const sizes=(k,cur)=>['S','M','L'].map(s=>[{S:'Small',M:'Medium',L:'Large'}[s],`size:${k}:${s}`,'',false,cur===s?'chk':'']);
   const noRes=!ui.res||ui.res!=='diag'||ui.q==='S'||ui.q==='F'||!RES?.ok;
-  if(name==='file') return [['About BTF','about'],['Upgrade...',null,'',true],['Sign Convention','sign'],'-',
+  if(name==='file') return [['About BFT','about'],['Upgrade...',null,'',true],['Sign Convention','sign'],'-',
     ['New...','new','Ctrl+N'],['Open...','open','Ctrl+O'],['Save','save','Ctrl+S'],['Save as...','save'],'-',['Import Properties...','import'],'-',
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
     ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...','PNG Image...'].map(l=>{ const f={'DXF...':'dxf','SVG...':'svg','PDF...':'pdf','Encapsulated PostScript...':'eps','PostScript...':'ps','PNG Image...':'png'}[l]; return f?[l,'vexp:'+f]:[l,null,'',true]; })]],
@@ -2393,7 +2393,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
   if(name==='options') return [['Analysis',null,'',false,'',[['Linear Elastic','noop','',true,'chk']]],'-',
     ['Support and Hinge Display Size',null,'',false,'',sizes('suphinge',o.sup)],['Load Display Size',null,'',false,'',sizes('load',o.load)],['Text Display Size',null,'',false,'',sizes('text',o.text)],'-',
     ['Add static load results to load-train envelope','opt:envStatic','',false,o.envStatic?'chk':''],'-',['Save analysis result neutral file',null,'',true],'-',
-    ['Structure Type (BTF)',null,'',false,'',[['Frame: members carry N, V and M','struct:frame','',false,o.truss?'':'chk'],['Truss: pinned joints, axial force only','struct:truss','',false,o.truss?'chk':'']]],'-',
+    ['Structure Type (BFT)',null,'',false,'',[['Frame: members carry N, V and M','struct:frame','',false,o.truss?'':'chk'],['Truss: pinned joints, axial force only','struct:truss','',false,o.truss?'chk':'']]],'-',
     ['Units & Number Formatting...','units']];
   return [['White Background','bg:white','',false,d.bg==='white'?'chk':''],['Gray Background','bg:gray','',false,d.bg==='gray'?'chk':''],['Black Background','bg:black','',false,d.bg==='black'?'chk':''],['Black Foreground','bg:mono','',false,d.bg==='mono'?'chk':''],'-',
     ...[['Dimension Lines','dims'],['Member Orientation','orient'],['Supports','sups'],'-',['Loading while Editing','loadEdit'],['Loading with Results','loadRes'],['Load/Spring Values','loadVal'],'-',['Result Values','resVal'],'-',['Step Lines','stepLines'],['Step Values','stepVal'],'-',['Transversal Values','transv'],['Bending Moment Sign','mSign'],'-',['Reactions','reac'],['Reaction Values','reacVal'],'-',['Node Numbers','nodeNum'],['Member Numbers','memNum']]
@@ -3418,16 +3418,16 @@ function closeDlg(){ $('#ov').hidden=true; }
 $('#ov').addEventListener('click',e=>{ if(e.target===$('#ov')||e.target.closest('[data-close]')) closeDlg(); });
 // Credits, laid out like Ftool's: name, version, credits, link, date, disclaimer; Close and a language button.
 const ABOUT_TXT={en:{lang:'Portuguese',sub:'Open-source, browser-based edition',cred:'An independent, open-source program that follows the interface and workflow of Ftool (PUC-Rio), extended with Mechanics of Solids content for UnB (FGA0154, FGA0179).\n\nDeveloped by: gabrielcs-aero, with Claude (Anthropic)\n\nMIT License. Runs offline in any modern browser, with nothing to install.',
-  disc:'Disclaimer: BTF is not affiliated with or endorsed by Ftool, Tecgraf/PUC-Rio or Marlin. Neither the authors nor any related institution are responsible for any use or misuse of the program and its results. The user is responsible for all conclusions made while using the program. There is no warranty and no guarantee.'},
+  disc:'Disclaimer: BFT is not affiliated with or endorsed by Ftool, Tecgraf/PUC-Rio or Marlin. Neither the authors nor any related institution are responsible for any use or misuse of the program and its results. The user is responsible for all conclusions made while using the program. There is no warranty and no guarantee.'},
  pt:{lang:'English',sub:'Edição de código aberto, no navegador',cred:'Um programa independente e de código aberto que segue a interface e o fluxo de trabalho do Ftool (PUC-Rio), ampliado com o conteúdo de Mecânica dos Sólidos da UnB (FGA0154, FGA0179).\n\nDesenvolvido por: gabrielcs-aero, com Claude (Anthropic)\n\nLicença MIT. Funciona offline em qualquer navegador moderno, sem instalar nada.',
-  disc:'Aviso: o BTF não tem vínculo com o Ftool, o Tecgraf/PUC-Rio ou a Marlin, nem é endossado por eles. Nem os autores nem qualquer instituição relacionada são responsáveis por qualquer uso ou mau uso do programa e de seus resultados. O usuário é responsável por todas as conclusões tiradas com o programa. Não há garantia de nenhum tipo.'}};
+  disc:'Aviso: o BFT não tem vínculo com o Ftool, o Tecgraf/PUC-Rio ou a Marlin, nem é endossado por eles. Nem os autores nem qualquer instituição relacionada são responsáveis por qualquer uso ou mau uso do programa e de seus resultados. O usuário é responsável por todas as conclusões tiradas com o programa. Não há garantia de nenhum tipo.'}};
 const APP_VERSION='0.3', APP_DATE='November 2026';
-function dlgAbout(){ let lg='en'; const body=()=>{ const t=ABOUT_TXT[lg]; return `<p class="ctr" style="font-size:15px;font-weight:700">BTF (BetterFTool) - Two-Dimensional Frame Analysis Tool</p><p class="ctr">Version ${APP_VERSION}<br>${t.sub}</p>
+function dlgAbout(){ let lg='en'; const body=()=>{ const t=ABOUT_TXT[lg]; return `<p class="ctr" style="font-size:15px;font-weight:700">BFT (BetterFTool) - Two-Dimensional Frame Analysis Tool</p><p class="ctr">Version ${APP_VERSION}<br>${t.sub}</p>
    <p class="ctr" style="white-space:pre-line;max-width:470px">${t.cred}</p><p class="ctr" style="color:var(--muted)">${APP_DATE}</p><p style="margin:0;max-width:520px;font-size:11.5px">${t.disc}</p>
    <div class="btnrow" style="gap:120px"><button class="pb def" data-close>Close</button><button class="pb" id="abLang">${t.lang}</button></div>`; };
   const mount=b=>{ b.querySelector('#abLang').onclick=()=>{ lg=lg==='en'?'pt':'en'; b.innerHTML=body(); mount(b); }; };
   dlg('Credits',body(),mount); }
-// Ftool shows a plain message with the two counts; the determinacy line is BTF's addition.
+// Ftool shows a plain message with the two counts; the determinacy line is BFT's addition.
 function dlgTotals(){ const c=M.members.length?classify(M,analyze(M)):null;
   dlg('Message',`<p style="margin:0">Number of Nodes: ${M.nodes.length}<br>Number of Members: ${M.members.length}</p>
   ${c?`<p style="margin:0;color:var(--muted);max-width:360px">${c.cls}: ${c.formula}</p>`:''}<div class="btnrow"><button class="pb def" data-close>OK</button></div>`); }
@@ -3474,7 +3474,7 @@ function dlgUnits(){ const fmtOpts=k=>FMTS.map(([f,d],i)=>`<option value="${i}" 
     b.querySelector('[data-uk="len"]').onchange=e=>{ b.querySelector('[data-uk="ilM"]').value=e.target.value; };
     b.querySelector('#uOk').onclick=()=>{ b.querySelectorAll('[data-uk]').forEach(s=>{ const k=s.dataset.uk, [f,d]=FMTS[+b.querySelector(`[data-uf="${k}"]`).value]||['f',2]; M.units[k]={u:s.value,f,d}; }); ui.scaleVal={}; save(); closeDlg(); renderAll(); }; }); }
 function fileNew(){ pushUndo(); const keep={units:M.units,disp:M.disp,opt:M.opt,grid:M.grid}; M=newModel(); Object.assign(M,JSON.parse(JSON.stringify(keep))); exitResults(); clearSel(); ui.panel='mat'; ui.tool='select'; changed(); fit(); ui.msg='New model. Undo restores the previous one.'; renderTop(); }
-function fileOpen(){ dlg('Open',`<p style="margin:0">Open an Ftool model (.ftl) or a BTF model (.json), or paste its text below.</p><textarea id="opTxt" spellcheck="false" aria-label="Model text"></textarea>
+function fileOpen(){ dlg('Open',`<p style="margin:0">Open an Ftool model (.ftl) or a BFT model (.json), or paste its text below.</p><textarea id="opTxt" spellcheck="false" aria-label="Model text"></textarea>
   <div class="btnrow"><button class="pb" id="opFile">Choose file...</button><button class="pb def" id="opLoad">Open</button><button class="pb" data-close>Cancel</button></div><p id="opMsg" style="margin:0;color:var(--msg)"></p>`,b=>{ b.querySelector('#opFile').onclick=()=>$('#fOpen').click(); b.querySelector('#opLoad').onclick=()=>loadText(b.querySelector('#opTxt').value); }); }
 $('#fOpen').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const mode=e.target.dataset.mode; e.target.dataset.mode=''; const r=new FileReader(); r.onload=()=>mode==='import'?importProps(r.result):loadText(r.result); r.readAsText(f,'latin1'); e.target.value=''; };
 /* Ftool .ftl reader (format version 401, decoded from real files). Lists, sections, materials, dimension lines,
@@ -3507,7 +3507,7 @@ function parseFtl(txt){
   const tk=s=>{ const out=[], re=/'([^']*)'|(\S+)/g; let m; while((m=re.exec(s||''))) out.push(m[1]!=null?{q:m[1]}:m[2]); return out; };
   const nums=s=>tk(s).filter(t=>typeof t==='string').map(Number), name=s=>(tk(s).find(t=>typeof t!=='string')||{q:'?'}).q, int=()=>parseInt(L[i++],10);
   if(!/^\s*\d+\s+\d+/.test(L[0])) throw new Error('not ftl');
-  if(!/^\s*401\b/.test(L[0])) warn.push(`This file uses format ${L[0].trim().split(/\s+/)[0]}; BTF was built for format 401 (Ftool 4.x).`);
+  if(!/^\s*401\b/.test(L[0])) warn.push(`This file uses format ${L[0].trim().split(/\s+/)[0]}; BFT was built for format 401 (Ftool 4.x).`);
   const Md=newModel(); Md.units=defUnits('SI');
   const g=nums(L[6]); if(g[0]>0&&g[1]>0){ Md.grid.dx=g[0]; Md.grid.dy=g[1]; }
   Md.ftl9=(L[8]||'0 0').trim();   /* line 9: '0 0' in files without load trains, '1 0' seen with them (meaning unknown, kept as read) */
@@ -3528,7 +3528,7 @@ function parseFtl(txt){
   const nMat=int(); for(let c=0;c<nMat;c++){ const h=tk(L[i++]), v=nums(L[i++]); Md.lists.mat.push({id:'i'+(Md.next.i++),name:h[0].q,type:FTL_MAT[+h[1]]||'generic',E:v[0],nu:v[1],gamma:v[2],alpha:v[3]}); }
   /* Section: 'name' type orientation / parameters in Ftool's order (SEC_TYPES[t].ftl or .p). Integral: A As I (unknown, kept) d ȳ. */
   const nSec=int(); for(let c=0;c<nSec;c++){ const h=tk(L[i++]), v=nums(L[i++]), nm=h[0].q; let t=FTL_SEC[+h[1]], p;
-    if(!t){ warn.push(`Section "${nm}" uses a type BTF cannot read yet; it was replaced by a rectangle.`); t='rect'; p={d:.1,b:.1}; }
+    if(!t){ warn.push(`Section "${nm}" uses a type BFT cannot read yet; it was replaced by a rectangle.`); t='rect'; p={d:.1,b:.1}; }
     else if(t==='integral') p={A:v[0]||0,As:v[1]||0,I:v[2]||0,x4:v[3]||0,d:v[4]||0,yb:v[5]||0};
     else if(PROF_DEF[t]) p=profFromFtl(t,v);
     else p=Object.fromEntries((SEC_TYPES[t].ftl||SEC_TYPES[t].p).map((k,j)=>[k,v[j]||0]));
@@ -3662,17 +3662,17 @@ function importProps(t){ try{ const {model}=readModel(t); let n=0; pushUndo();
   catch(e){ const m=$('#imMsg'); if(m) m.textContent='That file could not be read.'; } }
 function loadText(t){ try{ if(/^\s*\d+\s+\d+\s*\r?\n/.test(t)){ const {model,warn}=parseFtl(t); pushUndo(); M=model; exitResults(); clearSel(); ui.tool='select'; closeDlg(); changed(); fit(); ui.msg=warn.length?warn.join(' '):'Ftool file opened.'; renderTop(); return; }
   const o=JSON.parse(t); if(!o||o.v!==2||!Array.isArray(o.nodes)||!Array.isArray(o.members)||!o.lists) throw 0; pushUndo(); M=migrate(o); exitResults(); clearSel(); ui.tool='select'; closeDlg(); changed(); fit(); }
-  catch(e){ const m=$('#opMsg'); if(m) m.textContent='That is not a BTF model file.'; } }
-// Save: Ftool's .ftl (default, opens in Ftool 4.x) or BTF's .json (keeps everything, including BTF-only settings).
+  catch(e){ const m=$('#opMsg'); if(m) m.textContent='That is not a BFT model file.'; } }
+// Save: Ftool's .ftl (default, opens in Ftool 4.x) or BFT's .json (keeps everything, including BFT-only settings).
 // Downloads are blocked inside some embedded pages, so the text is also shown for copying.
 let fileName='model';
 function fileSave(){ let fmt='ftl'; const text=()=>fmt==='ftl'?writeFtl(M):JSON.stringify(M);
-  dlg('Save',`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label class="ck"><input type="radio" name="svf" value="ftl" checked> Ftool model (.ftl)</label><label class="ck"><input type="radio" name="svf" value="json"> BTF model (.json)</label></div>
+  dlg('Save',`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label class="ck"><input type="radio" name="svf" value="ftl" checked> Ftool model (.ftl)</label><label class="ck"><input type="radio" name="svf" value="json"> BFT model (.json)</label></div>
    <label style="display:flex;gap:6px;align-items:center">File name: <input id="svName" value="${esc(fileName)}" style="flex:1;height:22px;border:1px solid var(--chrome-line);padding:0 4px"><span id="svExt">.ftl</span></label>
    <p id="svNote" style="margin:0;max-width:480px;color:var(--muted)"></p><textarea readonly id="svTxt" aria-label="Model text"></textarea>
    <div class="btnrow"><button class="pb def" id="svDown">Download</button><button class="pb" id="svCopy">Copy</button><button class="pb" data-close>Close</button></div>`,b=>{
     const ta=b.querySelector('#svTxt'), upd=()=>{ ta.value=text(); b.querySelector('#svExt').textContent='.'+fmt;
-      b.querySelector('#svNote').textContent=fmt==='ftl'?'Ftool 4.x opens this file. BTF-only settings (truss mode, stress units, step mode) are not part of the .ftl format.':'Keeps everything, including BTF-only settings. Open it later with File > Open.'; };
+      b.querySelector('#svNote').textContent=fmt==='ftl'?'Ftool 4.x opens this file. BFT-only settings (truss mode, stress units, step mode) are not part of the .ftl format.':'Keeps everything, including BFT-only settings. Open it later with File > Open.'; };
     b.querySelectorAll('[name=svf]').forEach(r=>r.onchange=()=>{ fmt=r.value; upd(); }); upd();
     b.querySelector('#svCopy').onclick=e=>copyText(ta.value,e.target,ta);
     b.querySelector('#svDown').onclick=async()=>{ fileName=(b.querySelector('#svName').value.trim()||'model').replace(/\.(ftl|json)$/i,''); const t=ta.value;
@@ -3744,7 +3744,7 @@ async function saveFile(name,data,mime){ const dl=window.claude&&window.claude.u
   if(dl){ try{ await dl.save({filename:name,data}); return 'Saved.'; } catch(e){ if(e&&e.code==='declined') return ''; try{ await dl.save({filename:name+'.txt',data}); return `Saved as ${name}.txt; rename it to ${name}.`; } catch(e2){ return e2&&e2.code==='declined'?'':'This page cannot save files here. Use Copy and save the text yourself.'; } } }
   try{ const u=URL.createObjectURL(new Blob([data],{type:mime||'application/octet-stream'})), el=document.createElement('a'); el.href=u; el.download=name; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); return 'Saved.'; }
   catch(e){ return 'This page cannot download files here. Use Copy and save the text yourself.'; } }
-/* PostScript, EPS and PDF writers (BTF's own, no library): the recorded screen drawing, 1 px = 0.75 pt, Helvetica text in Latin-1.
+/* PostScript, EPS and PDF writers (BFT's own, no library): the recorded screen drawing, 1 px = 0.75 pt, Helvetica text in Latin-1.
    Transparency is flattened against white. Characters outside Latin-1 are spelled with the nearest ASCII (− → -, σ → s, ⁴ → 4). */
 const VEC_CH={'−':'-','–':'-','—':'-','⁰':'0','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','₀':'0','₁':'1','₂':'2','₃':'3','σ':'s','τ':'t','ε':'e','θ':'th','ν':'nu','α':'a','δ':'d','Δ':'D','λ':'l','π':'pi','φ':'phi','γ':'g','Σ':'S','≤':'<=','≥':'>=','→':'->','′':"'",'″':'"','⟨':'<','⟩':'>','✓':'v'};
 const vecLatin=t=>[...String(t)].map(c=>c.charCodeAt(0)<256?c:VEC_CH[c]??'?').join('');
@@ -3756,7 +3756,7 @@ const HELV=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,
 const helvW=(t,size,bold)=>[...vecLatin(t)].reduce((s,c)=>{ const k=c.charCodeAt(0); return s+(k>=32&&k<=126?HELV[k-32]:556); },0)/1000*size*(bold?1.06:1);
 const VEC_BL={middle:.35,top:.8,hanging:.8,bottom:-.2,alphabetic:0,ideographic:-.2};   /* downward shift of the baseline, in font sizes */
 function toPS(v,eps){ const k=.75, Wp=Math.ceil(W*k), Hp=Math.ceil(H*k), n=x=>(Math.round(x*100)/100).toString(), o=[];
-  o.push(eps?'%!PS-Adobe-3.0 EPSF-3.0':'%!PS-Adobe-3.0',`%%BoundingBox: 0 0 ${Wp} ${Hp}`,'%%Creator: BTF','%%Pages: 1','%%EndComments',
+  o.push(eps?'%!PS-Adobe-3.0 EPSF-3.0':'%!PS-Adobe-3.0',`%%BoundingBox: 0 0 ${Wp} ${Hp}`,'%%Creator: BFT','%%Pages: 1','%%EndComments',
     '/rf { findfont dup length dict begin { 1 index /FID ne { def } { pop pop } ifelse } forall /Encoding ISOLatin1Encoding def currentdict end definefont pop } bind def',
     '/HL /Helvetica rf /HB /Helvetica-Bold rf',eps?'':`<< /PageSize [${Wp} ${Hp}] >> setpagedevice`,'%%Page: 1 1','gsave',`0 ${Hp} translate ${k} ${-k} scale`,'1 setlinejoin 1 setlinecap');
   for(const it of v.items){ const [r,g,b]=vecRGB(it.c,it.a??1);
@@ -3776,7 +3776,7 @@ function toPDF(v){ const k=.75, Wp=Math.ceil(W*k), Hp=Math.ceil(H*k), n=x=>(Math
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
   let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const off=[]; objs.forEach((ob,i)=>{ off.push(out.length); out+=`${i+1} 0 obj\n${ob}\nendobj\n`; });
-  const xr=out.length; out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info << /Creator (BTF) >> >>\nstartxref\n${xr}\n%%EOF\n`; return out; }
+  const xr=out.length; out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info << /Creator (BFT) >> >>\nstartxref\n${xr}\n%%EOF\n`; return out; }
 function exportVector(fmt){ if(!W) return; const v=vecRecord(), text=fmt==='svg'?toSVG(v):fmt==='dxf'?toDXF(v):fmt==='pdf'?toPDF(v):toPS(v,fmt==='eps'), ext='.'+fmt;
   const NAME={svg:'SVG',dxf:'DXF',pdf:'PDF',eps:'Encapsulated PostScript',ps:'PostScript'}, MIME={svg:'image/svg+xml',dxf:'application/dxf',pdf:'application/pdf',eps:'application/postscript',ps:'application/postscript'};
   const NOTE={svg:'The visible drawing, as on the screen (vector lines and text).',dxf:'The visible drawing in model coordinates (metres): lines, filled arrowheads and text, in layers LINES, FILL and TEXT.',pdf:'The visible drawing as a one-page vector PDF (1 screen pixel = 0.75 pt, Helvetica text).',eps:'The visible drawing as Encapsulated PostScript (vector, Helvetica text), for placing in documents.',ps:'The visible drawing as a one-page PostScript file (vector, Helvetica text).'};
@@ -3812,5 +3812,5 @@ mills:"Aluma Single:VA 140=140.72 2.79 85.09 63.5 82.56 1100.08 2.8207e+06 63|VA
   if(!M) exampleModel();
   new ResizeObserver(resize).observe($('#stage')); resize(); renderAll();
 })();
-window.__btf={vecRecord,toSVG,toDXF,profTables,profList,profRec,profProps,toS:(x,y)=>toS(x,y),computeEnv,envAt,envSetup,envTrain,envIL,trainPath,defaultTrainPath,trainLayout,ilTrainCalc,analyze,buildSystem,influence,secCalc,secWidth,secBreaks,secGeom,orientOps,parseFtl,writeFtl,sectionStress,classify,newModel,exampleModel,get M(){return M;},set M(v){M=v;},ui};
+window.__bft={vecRecord,toSVG,toDXF,profTables,profList,profRec,profProps,toS:(x,y)=>toS(x,y),computeEnv,envAt,envSetup,envTrain,envIL,trainPath,defaultTrainPath,trainLayout,ilTrainCalc,analyze,buildSystem,influence,secCalc,secWidth,secBreaks,secGeom,orientOps,parseFtl,writeFtl,sectionStress,classify,newModel,exampleModel,get M(){return M;},set M(v){M=v;},ui};
 </script>
