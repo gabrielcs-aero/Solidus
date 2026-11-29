@@ -106,6 +106,6 @@ Useful topics that are not in these two syllabi, for later:
 - [x] Unsymmetrical (oblique) bending: principal axes, Mohr's circle for inertia and the inclined neutral line (Tools > Unsymmetrical Bending)
 - [x] Energy methods: strain energy, Castigliano's theorem and the unit-load method (Tools > Unit-Load Method and Strain Energy)
 - [x] Force method for indeterminate structures, compared with the stiffness solution (Tools > Force Method)
-- [ ] Strain gauges and rosettes
+- [x] Strain gauges and rosettes (Tools > Strain Rosette)
 - [ ] Shear center of open thin-walled sections
 - [ ] Thin-walled pressure vessels and curved beams

@@ -777,6 +777,43 @@ function toolForceMethod(){ const S=ensureRes(); if(!S){ msgBox('Force Method\n\
     el.addEventListener('change',e=>{ if(e.target.dataset.fm!=null) run(); });
     el.querySelector('[data-fmauto]').onclick=()=>{ const a=auto(); cands.forEach(c=>{ el.querySelector(`[data-fm="${c.i}"]`).checked=a.includes(c); }); run(); }; run(); }); }
 
+/* ---- Strain gauges and rosettes: three gauges at angles θa, θb, θc from the x axis read ε(θ) = εx·cos²θ + εy·sin²θ + γxy·sinθ·cosθ;
+   the three equations give εx, εy, γxy (rectangular 0/45/90: εx = εa, εy = εc, γxy = 2εb − εa − εc). Principal strains
+   ε1,2 = (εx+εy)/2 ± √(((εx−εy)/2)² + (γxy/2)²), tan2θp = γxy/(εx − εy), γmax = ε1 − ε2 (in plane). Plane stress with E, ν:
+   σ1 = E/(1−ν²)·(ε1 + ν·ε2), σ2 = E/(1−ν²)·(ε2 + ν·ε1), and ε_z = −ν/(1−ν)·(εx + εy). ---- */
+function toolRosette(){ const ru=ui.rosette||(ui.rosette={type:'rect',th:[0,45,90],e:[60,135,264],E:200e6,nu:.3});
+  const body=`<div class="tcols"><div class="tin">
+    <div class="btnrow" style="justify-content:flex-start">${[['rect','Rectangular (0°, 45°, 90°)'],['delta','Delta (0°, 60°, 120°)'],['gen','Any angles']].map(([v,t])=>`<label class="ck"><input type="radio" name="rsT" value="${v}"${ru.type===v?' checked':''}> ${t}</label>`).join('')}</div>
+    <div class="tg3">${['a','b','c'].map((g,i)=>TL.inp('t'+g,'θ'+g,fmtNum(ru.th[i],'f',1),'°',52)).join('')}</div>
+    <div class="tg3">${['a','b','c'].map((g,i)=>TL.inp('e'+g,'ε'+g,fmtNum(ru.e[i],'f',1),'µε',60)).join('')}</div>
+    <div class="tg3">${TL.inp('E','E',fmtNum(toD('E',ru.E),'f',0),U('E'),80)}${TL.inp('nu','ν',fmtNum(ru.nu,'f',2),'',44)}</div>
+    <div id="rsOut" class="tout"></div><div class="btnrow" style="justify-content:flex-start"><button class="pb" data-rsmohr>Mohr's circle of these strains</button></div></div>
+    <div><canvas id="rsCv" style="width:300px;height:300px;display:block"></canvas></div></div>`;
+  toolDlg('Strain Rosette',body,el=>{ let cur=null; const run=()=>{ const type=el.querySelector('input[name="rsT"]:checked').value, fixed={rect:[0,45,90],delta:[0,60,120]}[type];
+      ['ta','tb','tc'].forEach((k,i)=>{ const inp=el.querySelector(`[data-k="${k}"]`); inp.disabled=!!fixed; if(fixed) inp.value=fixed[i]; });
+      const th=['ta','tb','tc'].map(k=>TL.read(el,k)*Math.PI/180), e=['ea','eb','ec'].map(k=>TL.read(el,k)), E=TL.read(el,'E','E'), nu=TL.read(el,'nu');
+      Object.assign(ru,{type,th:th.map(t=>t*180/Math.PI),e,E,nu});
+      const A=th.map(t=>[Math.cos(t)**2,Math.sin(t)**2,Math.sin(t)*Math.cos(t)]), det=(m)=>m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]), D=det(A);
+      const out=el.querySelector('#rsOut'); if(Math.abs(D)<1e-9){ out.innerHTML='<p>These three angles do not determine the strain state (two gauges are parallel).</p>'; cur=null; return; }
+      const sol=[0,1,2].map(c=>det(A.map((r,i)=>r.map((v,j)=>j===c?e[i]:v)))/D), [ex,ey,gxy]=sol;
+      const C=(ex+ey)/2, R=Math.hypot((ex-ey)/2,gxy/2), e1=C+R, e2=C-R, thp=.5*Math.atan2(gxy,ex-ey), k=E/(1-nu*nu), s1=k*(e1+nu*e2)*1e-6, s2=k*(e2+nu*e1)*1e-6, ez=-nu/(1-nu)*(ex+ey);
+      cur={ex,ey,gxy}; const f1=v=>fmtNum(v,'f',1), dg=v=>`${fmtNum(v*180/Math.PI,'f',2)}°`;
+      out.innerHTML=`<div class="feq">${th.map((t,i)=>`<div>ε${'abc'[i]} = ${f1(e[i])} = εx·cos²(${dg(t)}) + εy·sin²(${dg(t)}) + γxy·sin(${dg(t)})·cos(${dg(t)})</div>`).join('')}
+        <div>→ εx = <b>${f1(ex)} µε</b>, εy = <b>${f1(ey)} µε</b>, γxy = <b>${f1(gxy)} µrad</b>${type==='rect'?' (γxy = 2εb − εa − εc)':''}</div>
+        <div>ε1,2 = (εx+εy)/2 ± √(((εx−εy)/2)² + (γxy/2)²) = ${f1(C)} ± ${f1(R)} → ε1 = <b>${f1(e1)} µε</b>, ε2 = <b>${f1(e2)} µε</b></div>
+        <div>tan2θp = γxy/(εx − εy) → θp = <b>${dg(thp)}</b> (direction of ε1 from x); γmax (in plane) = ε1 − ε2 = <b>${f1(2*R)} µrad</b></div>
+        <div>Plane stress: σ1 = E/(1−ν²)·(ε1 + ν·ε2) = <b>${fqu('stress',s1)}</b>, σ2 = E/(1−ν²)·(ε2 + ν·ε1) = <b>${fqu('stress',s2)}</b>; τmax = (σ1 − σ2)/2 = ${fqu('stress',(s1-s2)/2)}</div>
+        <div>Out of plane: εz = −ν/(1−ν)·(εx + εy) = ${f1(ez)} µε</div></div>`;
+      const [g,w,h]=TL.cv(el,'rsCv'), cx=w/2, cy=h/2+6, L=w*.36;
+      g.strokeStyle='#999'; g.lineWidth=1; TL.arrow(g,cx-L-10,cy,cx+L+16,cy,'#777'); TL.arrow(g,cx,cy+L+10,cx,cy-L-16,'#777'); TL.txt(g,'x',cx+L+22,cy,'#555'); TL.txt(g,'y',cx,cy-L-22,'#555');
+      th.forEach((t,i)=>{ const c=Math.cos(t), s=Math.sin(t), x0=cx+c*L*.35, y0=cy-s*L*.35, x1=cx+c*L, y1=cy-s*L; g.strokeStyle='#0000C0'; g.lineWidth=7; g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke();
+        g.strokeStyle='#fff'; g.lineWidth=1; for(let q=0;q<5;q++){ const f=.4+q*.13, px=cx+c*L*f, py=cy-s*L*f; g.beginPath(); g.moveTo(px-s*3,py-c*3); g.lineTo(px+s*3,py+c*3); g.stroke(); }
+        TL.txt(g,'abc'[i],cx+c*(L+12),cy-s*(L+12),'#0000C0','center','middle','bold 12px Arial'); });
+      const c=Math.cos(thp), s=Math.sin(thp); g.setLineDash([5,3]); g.strokeStyle='#D00000'; g.lineWidth=1.5; g.beginPath(); g.moveTo(cx-c*L*1.1,cy+s*L*1.1); g.lineTo(cx+c*L*1.1,cy-s*L*1.1); g.stroke(); g.setLineDash([]); TL.txt(g,'ε1',cx+c*L*1.1+8,cy-s*L*1.1-8,'#D00000');
+      TL.txt(g,'Gauges (blue) and the ε1 direction (red)',w/2,10,'#555'); };
+    el.addEventListener('input',run); el.addEventListener('change',run);
+    el.querySelector('[data-rsmohr]').onclick=()=>{ if(!cur) return; const c=cur; closeDlg(); toolMohr({strain:true,ex:c.ex,ey:c.ey,gxy:c.gxy,th:30}); }; run(); }); }
+
 /* ---- Torsion: circular shafts in segments (solid or hollow), τmax = T·c/J, φ = T·L/(G·J), J = π(d⁴ − di⁴)/32; and thin-walled closed
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */
 function toolTorsion(){ const tu=U('moment'), lu=U('len'), su=U('sec'), gu=U('E');
