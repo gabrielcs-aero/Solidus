@@ -2316,7 +2316,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
     ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>l==='DXF...'?[l,'vexp:dxf']:l==='SVG...'?[l,'vexp:svg']:[l,null,'',true])]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
-  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],['Shear Center...','tool:sc'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Unit-Load Method and Strain Energy...','tool:ulm'],['Force Method...','tool:fm'],['Torsion...','tool:tors'],['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
+  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],['Shear Center...','tool:sc'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Unit-Load Method and Strain Energy...','tool:ulm'],['Force Method...','tool:fm'],['Torsion...','tool:tors'],['Pressure Vessels...','tool:pv'],['Curved Beams...','tool:cb'],['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
   if(name==='options') return [['Analysis',null,'',false,'',[['Linear Elastic','noop','',true,'chk']]],'-',
     ['Support and Hinge Display Size',null,'',false,'',sizes('suphinge',o.sup)],['Load Display Size',null,'',false,'',sizes('load',o.load)],['Text Display Size',null,'',false,'',sizes('text',o.text)],'-',
     ['Add static load results to load-train envelope','opt:envStatic','',false,o.envStatic?'chk':''],'-',['Save analysis result neutral file',null,'',true],'-',
@@ -2342,7 +2342,7 @@ function menuClick(e){ const b=e.target.closest('[data-mact]'); if(!b||b.disable
   else if(a==='size'){ if(p==='suphinge'){ M.opt.sup=q; M.opt.hinge=q; } else M.opt[p]=q; save(); draw(); }
   else if(a==='import') fileImport(); else if(a==='print') printModel();
   else if(a==='struct'){ commit(()=>{ M.opt.truss=p==='truss'; }); ui.msg=M.opt.truss?'Truss analysis: every joint is pinned and members carry axial force only. Apply loads at the nodes.':'Frame analysis.'; renderTop(); }
-  else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,ros:toolRosette,fail:toolFailure,comp:toolComposite,obl:toolOblique,sc:toolShearCenter,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,ulm:toolUnitLoad,fm:toolForceMethod,tors:toolTorsion,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
+  else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,ros:toolRosette,fail:toolFailure,comp:toolComposite,obl:toolOblique,sc:toolShearCenter,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,ulm:toolUnitLoad,fm:toolForceMethod,tors:toolTorsion,pv:toolVessel,cb:toolCurved,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
   else if(a==='units') dlgUnits(); else if(a==='sign') dlgSign(); else if(a==='about') dlgAbout(); else if(a==='totals') dlgTotals(); else if(a==='limits') dlgLimits();
   else if(a==='new') fileNew(); else if(a==='open') fileOpen(); else if(a==='save') fileSave(); else if(a==='clip') exportClip(); else if(a==='vexp') exportVector(p); else if(a==='lines') exportLines(p); }
 $('#menu').addEventListener('click',menuClick); $('#menu2').addEventListener('click',menuClick);
@@ -3220,6 +3220,69 @@ function toolShearCenter(){ const su='mm'; const st=ui.scTxt||(ui.scTxt={pre:'ch
       TL.txt(g,'Walls (blue), shear flow for Vz (red), C centroid, SC shear center',w/2,10,'#555'); };
     el.querySelector('#scP').onchange=()=>{ const v=el.querySelector('#scP').value; st.pre=v; if(SC_PRE[v]) el.querySelector('#scW').value=SC_PRE[v][1]; run(); };
     el.querySelector('#scW').oninput=()=>{ el.querySelector('#scP').value='own'; st.pre='own'; run(); }; run(); }); }
+
+/* ---- Pressure vessels. Thin wall (r/t ≥ 10): cylinder σ1 = p·r/t (hoop), σ2 = p·r/(2t) (axial, closed ends); sphere σ = p·r/(2t); r is the
+   inner radius as in Hibbeler. Thick wall (Lamé), inner radius a, outer b, pressures pi, po: σθ,r(r) = (pi·a² − po·b²)/(b² − a²) ± (pi − po)·a²·b²/((b² − a²)·r²),
+   σx (closed ends) = (pi·a² − po·b²)/(b² − a²). Strains with E, ν: εθ = (σθ − ν(σr + σx))/E, change of the inner diameter Δd = 2a·εθ(a). ---- */
+function toolVessel(){ const su=U('stress'), lu=U('sec'), st=ui.pvSt||(ui.pvSt={shape:'cyl',a:.5,t:.01,pi:2000,po:0,E:200e6,nu:.3});
+  const body=`<div class="tcols"><div class="tin"><div class="btnrow" style="justify-content:flex-start"><label class="ck"><input type="radio" name="pvS" value="cyl"${st.shape==='cyl'?' checked':''}> Cylinder (closed ends)</label><label class="ck"><input type="radio" name="pvS" value="sph"${st.shape==='sph'?' checked':''}> Sphere</label></div>
+    <div class="tg3">${TL.inp('a','r (inner)',fmtNum(toD('sec',st.a),'f',1),lu,70)}${TL.inp('t','t',fmtNum(toD('sec',st.t),'f',2),lu,60)}${TL.inp('pi','p (inside)',fmtNum(toD('stress',st.pi),'f',3),su,66)}${TL.inp('po','p (outside)',fmtNum(toD('stress',st.po),'f',3),su,66)}</div>
+    <div class="tg3">${TL.inp('E','E',fmtNum(toD('E',st.E),'f',0),U('E'),80)}${TL.inp('nu','ν',fmtNum(st.nu,'f',2),'',44)}</div><div id="pvOut" class="tout"></div></div>
+    <div><canvas id="pvCv" style="width:360px;height:300px;display:block"></canvas></div></div>`;
+  toolDlg('Pressure Vessels',body,el=>{ const run=()=>{ const sh=el.querySelector('input[name="pvS"]:checked').value, a=TL.read(el,'a','sec'), t=TL.read(el,'t','sec'), pi=TL.read(el,'pi','stress'), po=TL.read(el,'po','stress'), E=TL.read(el,'E','E'), nu=TL.read(el,'nu'), b=a+t, out=el.querySelector('#pvOut');
+      Object.assign(st,{shape:sh,a,t,pi,po,E,nu}); if(!(a>0&&t>0)){ out.innerHTML='<p>Enter r and t.</p>'; return; }
+      const p=pi-po, s=v=>fqu('stress',v), thin=a/t>=10, vm=(x,y,z)=>Math.sqrt(((x-y)**2+(y-z)**2+(z-x)**2)/2);
+      let lame, h;
+      if(sh==='cyl'){ const s1=p*a/t, s2=p*a/(2*t), A=(pi*a*a-po*b*b)/(b*b-a*a), B=(pi-po)*a*a*b*b/(b*b-a*a), sth=r=>A+B/(r*r), srr=r=>A-B/(r*r), sx=A;
+        const eth=(sth(a)-nu*(srr(a)+sx))/E; lame={sth,srr,sx,A,B};
+        h=`<div class="feq"><div><b>Thin wall</b> (r/t = ${fmtNum(a/t,'f',1)}${thin?' ≥ 10':' &lt; 10: use the thick-wall values'}): hoop σ<sub>1</sub> = p·r/t = ${s(p)}·${fqu('sec',a)}/${fqu('sec',t)} = <b>${s(s1)}</b>; axial σ<sub>2</sub> = p·r/(2t) = <b>${s(s2)}</b>; radial from −p to 0</div>
+          <div>τ<sub>max</sub> in plane = (σ<sub>1</sub> − σ<sub>2</sub>)/2 = ${s((s1-s2)/2)}; absolute (with σ<sub>r</sub> ≈ 0) = σ<sub>1</sub>/2 = ${s(s1/2)}; von Mises ≈ ${s(vm(s1,s2,0))}</div>
+          <div><b>Thick wall</b> (Lamé, a = ${fqu('sec',a)}, b = a + t = ${fqu('sec',b)}): σ<sub>θ,r</sub>(r) = A ± B/r², A = (p<sub>i</sub>a² − p<sub>o</sub>b²)/(b² − a²) = ${s(A)}, B = (p<sub>i</sub> − p<sub>o</sub>)·a²b²/(b² − a²)</div>
+          <div>inner surface: σ<sub>θ</sub> = <b>${s(sth(a))}</b>, σ<sub>r</sub> = ${s(srr(a))}, σ<sub>x</sub> = ${s(sx)}, von Mises ${s(vm(sth(a),srr(a),sx))}; outer surface: σ<sub>θ</sub> = ${s(sth(b))}, σ<sub>r</sub> = ${s(srr(b))}</div>
+          <div>Hoop strain at the inner surface ε<sub>θ</sub> = (σ<sub>θ</sub> − ν(σ<sub>r</sub> + σ<sub>x</sub>))/E = ${fmtNum(eth*1e6,'f',1)} µε → the inner diameter grows by Δd = 2a·ε<sub>θ</sub> = <b>${fqu('disp',2*a*eth)}</b></div></div>`; }
+      else { const s1=p*a/(2*t), A=(pi*a**3-po*b**3)/(b**3-a**3), B=(pi-po)*a**3*b**3/(b**3-a**3), sth=r=>A+B/(2*r**3), srr=r=>A-B/r**3; lame={sth,srr,sx:null,A,B};
+        const eth=(sth(a)-nu*(sth(a)+srr(a)))/E;
+        h=`<div class="feq"><div><b>Thin wall</b> (r/t = ${fmtNum(a/t,'f',1)}${thin?' ≥ 10':' &lt; 10: use the thick-wall values'}): σ<sub>1</sub> = σ<sub>2</sub> = p·r/(2t) = ${s(p)}·${fqu('sec',a)}/(2·${fqu('sec',t)}) = <b>${s(s1)}</b></div>
+          <div>τ<sub>max</sub> in plane = 0; absolute (with σ<sub>r</sub> ≈ 0) = σ<sub>1</sub>/2 = ${s(s1/2)}</div>
+          <div><b>Thick wall</b> (Lamé for a sphere): σ<sub>θ</sub>(r) = A + B/(2r³), σ<sub>r</sub>(r) = A − B/r³; inner surface σ<sub>θ</sub> = <b>${s(sth(a))}</b>, σ<sub>r</sub> = ${s(srr(a))}; outer σ<sub>θ</sub> = ${s(sth(b))}</div>
+          <div>Strain at the inner surface ε<sub>θ</sub> = (σ<sub>θ</sub> − ν(σ<sub>θ</sub> + σ<sub>r</sub>))/E = ${fmtNum(eth*1e6,'f',1)} µε → Δd = 2a·ε<sub>θ</sub> = <b>${fqu('disp',2*a*eth)}</b></div></div>`; }
+      out.innerHTML=h+`<p class="tnote">Tension positive. Thin-wall formulas use the inner radius; the thick-wall (Lamé) solution is exact for an elastic cylinder or sphere, and both agree when r/t is large.</p>`;
+      const [g,w,hh]=TL.cv(el,'pvCv'), n=60, rs=[...Array(n+1)].map((_,k)=>a+t*k/n), vals=rs.flatMap(r=>[lame.sth(r),lame.srr(r)]), mx=Math.max(...vals.map(Math.abs),1e-30), X=r=>40+(r-a)/t*(w-70), Y=v=>hh/2-v/mx*(hh/2-30);
+      g.strokeStyle='#999'; g.beginPath(); g.moveTo(X(a),Y(0)); g.lineTo(X(b),Y(0)); g.stroke(); g.strokeStyle='#ccc'; g.beginPath(); g.moveTo(X(a),20); g.lineTo(X(a),hh-20); g.moveTo(X(b),20); g.lineTo(X(b),hh-20); g.stroke();
+      for(const [f,col,lab] of [[lame.sth,'#C00000','σθ'],[lame.srr,'#0000C0','σr']]){ g.strokeStyle=col; g.lineWidth=1.8; g.beginPath(); rs.forEach((r,k)=>k?g.lineTo(X(r),Y(f(r))):g.moveTo(X(r),Y(f(r)))); g.stroke(); TL.txt(g,`${lab} ${fq('stress',f(a))} → ${fq('stress',f(b))}`,X(a)+4,Y(f(a))+(f(a)>=0?-10:12),col,'left'); }
+      TL.txt(g,'inner',X(a),hh-10,'#555'); TL.txt(g,'outer',X(b),hh-10,'#555'); TL.txt(g,`Through the wall (Lamé), ${su}`,w/2,10,'#555'); };
+    el.addEventListener('input',run); el.addEventListener('change',run); run(); }); }
+
+/* ---- Curved beams (Winkler): neutral surface radius R = A/∫dA/r, eccentricity e = r̄ − R, σ(r) = N/A + M·(R − r)/(A·e·r). M > 0 straightens
+   the beam (tension at the inner fibers). ∫dA/r: rectangle b·ln(ro/ri); circle 2π(r̄ − √(r̄² − c²)); trapezoid (widths bi at ri, bo at ro)
+   [(bi·ro − bo·ri)/h]·ln(ro/ri) − (bi − bo); T-section as two rectangles. Compared with the straight-beam formula σ = N/A + M·y/I. ---- */
+function toolCurved(){ const lu=U('sec'), st=ui.cbSt||(ui.cbSt={sh:'rect',ri:.2,h:.1,b:.05,bo:.02,tf:.02,tw:.02,M:10,N:0});
+  const body=`<div class="tcols"><div class="tin"><label class="ck">Section <select id="cbS">${[['rect','Rectangle'],['circ','Circle (diameter h)'],['trap','Trapezoid (b at the inner side, bo at the outer)'],['T','T (flange b × tf at the inner side, web tw)']].map(([v,t])=>`<option value="${v}"${st.sh===v?' selected':''}>${t}</option>`).join('')}</select></label>
+    <div class="tg3">${TL.inp('ri','ri',fmtNum(toD('sec',st.ri),'f',1),lu,64)}${TL.inp('h','h',fmtNum(toD('sec',st.h),'f',1),lu,60)}${TL.inp('b','b',fmtNum(toD('sec',st.b),'f',1),lu,60)}${TL.inp('bo','bo',fmtNum(toD('sec',st.bo),'f',1),lu,60)}${TL.inp('tf','tf',fmtNum(toD('sec',st.tf),'f',1),lu,60)}${TL.inp('tw','tw',fmtNum(toD('sec',st.tw),'f',1),lu,60)}</div>
+    <div class="tg3">${TL.inp('M','M',fmtNum(toD('moment',st.M),'f',3),U('moment'),66)}${TL.inp('N','N',fmtNum(toD('force',st.N),'f',2),U('force'),66)}</div><div id="cbOut" class="tout"></div></div>
+    <div><canvas id="cbCv" style="width:360px;height:300px;display:block"></canvas></div></div>`;
+  toolDlg('Curved Beams',body,el=>{ const run=()=>{ const sh=el.querySelector('#cbS').value, g_=k=>TL.read(el,k,'sec'), ri=g_('ri'), h=g_('h'), b=g_('b'), bo=g_('bo'), tf=g_('tf'), tw=g_('tw'), Mm=TL.read(el,'M','moment'), N=TL.read(el,'N','force'), ro=ri+h, out=el.querySelector('#cbOut');
+      Object.assign(st,{sh,ri,h,b,bo,tf,tw,M:Mm,N}); ['b','bo','tf','tw'].forEach(k=>{ el.querySelector(`[data-k="${k}"]`).closest('label').hidden=!(k==='b'?sh!=='circ':k==='bo'?sh==='trap':sh==='T'); });
+      if(!(ri>0&&h>0)){ out.innerHTML='<p>Enter ri and h.</p>'; return; }
+      let A, rb, Ar, I, wid, txt;
+      if(sh==='rect'){ A=b*h; rb=ri+h/2; Ar=b*Math.log(ro/ri); I=b*h**3/12; wid=()=>b; txt=`∫dA/r = b·ln(ro/ri)`; }
+      else if(sh==='circ'){ const c=h/2; A=Math.PI*c*c; rb=ri+c; Ar=2*Math.PI*(rb-Math.sqrt(rb*rb-c*c)); I=Math.PI*c**4/4; wid=r=>2*Math.sqrt(Math.max(c*c-(r-rb)**2,0)); txt=`∫dA/r = 2π(r̄ − √(r̄² − c²)), c = h/2`; }
+      else if(sh==='trap'){ A=(b+bo)*h/2; rb=ri+h*(b+2*bo)/(3*(b+bo)); Ar=(b*ro-bo*ri)/h*Math.log(ro/ri)-(b-bo); const yb=rb-ri; I=h**3*(b*b+4*b*bo+bo*bo)/(36*(b+bo)); wid=r=>b+(bo-b)*(r-ri)/h; txt=`∫dA/r = [(b·ro − bo·ri)/h]·ln(ro/ri) − (b − bo)`; }
+      else { const A1=b*tf, A2=tw*(h-tf); A=A1+A2; rb=(A1*(ri+tf/2)+A2*(ri+tf+(h-tf)/2))/A; Ar=b*Math.log((ri+tf)/ri)+tw*Math.log(ro/(ri+tf)); I=b*tf**3/12+A1*(ri+tf/2-rb)**2+tw*(h-tf)**3/12+A2*(ri+tf+(h-tf)/2-rb)**2; wid=r=>r<ri+tf?b:tw; txt=`∫dA/r = b·ln((ri+tf)/ri) + tw·ln(ro/(ri+tf))`; }
+      const R=A/Ar, e=rb-R, sig=r=>N/A+Mm*(R-r)/(A*e*r), sStr=r=>N/A+Mm*(rb-r)/I, s=v=>fqu('stress',v), ln=v=>`${fmtNum(toD('sec',v),'f',2)} ${lu}`;
+      out.innerHTML=`<div class="feq"><div>A = ${fqu('area',A)}, r̄ = ${ln(rb)} (centroid), ${txt} = ${fmtNum(Ar/fac('sec'),'f',4)} ${lu}</div>
+        <div>R = A/∫dA/r = <b>${ln(R)}</b> (neutral surface, nearer the center of curvature than the centroid); e = r̄ − R = ${fmtNum(toD('sec',e),'f',3)} ${lu}</div>
+        <div>σ(r) = N/A + M·(R − r)/(A·e·r): inner fibers (r = ${ln(ri)}) <b>${s(sig(ri))}</b>; outer (r = ${ln(ro)}) <b>${s(sig(ro))}</b></div>
+        <div>Straight-beam formula σ = N/A + M·(r̄ − r)/I with I = ${fqu('inertia',I)}: inner ${s(sStr(ri))}, outer ${s(sStr(ro))} (it ${Math.abs(sig(ri))>Math.abs(sStr(ri))?'underestimates':'overestimates'} the inner stress by ${fmtNum(Math.abs(1-sStr(ri)/sig(ri))*100,'f',1)} %)</div></div>
+        <p class="tnote">r is measured from the center of curvature. M &gt; 0 tends to straighten the beam (tension on the inner side); N &gt; 0 is tension.</p>`;
+      const [g,w,hh]=TL.cv(el,'cbCv'), n=80, rs=[...Array(n+1)].map((_,k)=>ri+h*k/n), mx=Math.max(...rs.flatMap(r=>[Math.abs(sig(r)),Math.abs(sStr(r))]),1e-30), Yr=r=>hh-30-(r-ri)/h*(hh-60), X0=120, Xs=v=>X0+60+v/mx*(w-X0-80);
+      const wm=Math.max(...rs.map(wid),1e-30); g.fillStyle='#E6ECFF'; g.strokeStyle='#0000FF'; g.beginPath(); rs.forEach((r,k)=>{ const x=X0/2+wid(r)/wm*(X0/2-14); k?g.lineTo(x,Yr(r)):g.moveTo(x,Yr(r)); }); for(let k=n;k>=0;k--){ const r=rs[k]; g.lineTo(X0/2-wid(r)/wm*(X0/2-14),Yr(r)); } g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle='#999'; g.beginPath(); g.moveTo(Xs(0),Yr(ri)); g.lineTo(Xs(0),Yr(ro)); g.stroke();
+      g.setLineDash([4,3]); g.strokeStyle='#777'; g.beginPath(); rs.forEach((r,k)=>k?g.lineTo(Xs(sStr(r)),Yr(r)):g.moveTo(Xs(sStr(r)),Yr(r))); g.stroke(); g.setLineDash([]);
+      g.strokeStyle='#C00000'; g.lineWidth=1.8; g.beginPath(); rs.forEach((r,k)=>k?g.lineTo(Xs(sig(r)),Yr(r)):g.moveTo(Xs(sig(r)),Yr(r))); g.stroke(); g.lineWidth=1;
+      for(const [r,lab,col] of [[R,'R (σ_M = 0)','#C00000'],[rb,'r̄','#555']]){ g.strokeStyle=col; g.beginPath(); g.moveTo(14,Yr(r)); g.lineTo(w-10,Yr(r)); g.setLineDash([2,3]); g.stroke(); g.setLineDash([]); TL.txt(g,lab,w-12,Yr(r)-7,col,'right'); }
+      TL.txt(g,'inner side (center of curvature below)',X0/2+30,hh-10,'#555'); TL.txt(g,'σ: curved (red), straight formula (dashed)',w/2,10,'#555'); };
+    el.addEventListener('input',run); el.addEventListener('change',run); run(); }); }
 
 /* ---- Torsion: circular shafts in segments (solid or hollow), τmax = T·c/J, φ = T·L/(G·J), J = π(d⁴ − di⁴)/32; and thin-walled closed
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */

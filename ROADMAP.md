@@ -108,4 +108,4 @@ Useful topics that are not in these two syllabi, for later:
 - [x] Force method for indeterminate structures, compared with the stiffness solution (Tools > Force Method)
 - [x] Strain gauges and rosettes (Tools > Strain Rosette)
 - [x] Shear center of open thin-walled sections (Tools > Shear Center)
-- [ ] Thin-walled pressure vessels and curved beams
+- [x] Thin-walled pressure vessels and curved beams (Tools > Pressure Vessels, Tools > Curved Beams; thick-walled Lamé solution included)
