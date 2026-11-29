@@ -814,6 +814,64 @@ function toolRosette(){ const ru=ui.rosette||(ui.rosette={type:'rect',th:[0,45,9
     el.addEventListener('input',run); el.addEventListener('change',run);
     el.querySelector('[data-rsmohr]').onclick=()=>{ if(!cur) return; const c=cur; closeDlg(); toolMohr({strain:true,ex:c.ex,ey:c.ey,gxy:c.gxy,th:30}); }; run(); }); }
 
+/* ---- Shear center of an open thin-walled section. Walls are straight mid-line segments "y1 z1 y2 z2 t" forming a tree (no closed cell).
+   Thin-wall properties: A = Σt·L, Iy = Σt·L·(z1² + z1z2 + z2²)/3, Iz likewise with y, Iyz = Σt·L·(2y1z1 + y1z2 + y2z1 + 2y2z2)/6 (about the centroid).
+   Shear flow from the free ends inward: q(s) = q₀ − a·∫z·t ds − b·∫y·t ds, a = (Vz·Iz − Vy·Iyz)/D, b = (Vy·Iy − Vz·Iyz)/D, D = Iy·Iz − Iyz²,
+   with q₀ the flow arriving from the walls already done (continuity at junctions). The resultant of q equals (Vy, Vz); its moment about
+   the centroid, Mx = Σ(y·Fz − z·Fy), places the line of action: for Vz = 1, y_sc = Mx; for Vy = 1, z_sc = −Mx. ---- */
+const SC_PRE={channel:['Channel 200 × 80 × 10','80 100 0 100 10\n0 100 0 -100 10\n0 -100 80 -100 10'],I:['I 200 × 100 × 10','-50 100 50 100 10\n0 100 0 -100 8\n-50 -100 50 -100 10'],
+  angle:['Angle 150 × 100 × 10','0 150 0 0 10\n0 0 100 0 10'],Z:['Z 200 × 80 × 10','-80 -100 0 -100 10\n0 -100 0 100 10\n0 100 80 100 10'],
+  hat:['Hat 100 × 120 × 6','-100 0 -60 0 6\n-60 0 -60 100 6\n-60 100 60 100 6\n60 100 60 0 6\n60 0 100 0 6']};
+function thinWall(txt){ const segs=txt.split(/\n/).map(l=>l.trim().split(/[\s;,]+/).map(pnum)).filter(a=>a.length>=5&&a.every(v=>v!=null)&&a[4]>0).map(([y1,z1,y2,z2,t])=>({p:[y1,z1],q:[y2,z2],t})).filter(s=>Math.hypot(s.q[0]-s.p[0],s.q[1]-s.p[1])>0);
+  if(!segs.length) return {err:'Enter at least one wall: y1 z1 y2 z2 t.'};
+  /* split a wall where another wall ends on it (a T junction, e.g. the web of an I on its flange) */
+  for(let pass=0;pass<100;pass++){ let split=false; const ends=segs.flatMap(s=>[s.p,s.q]);
+    for(let i=0;i<segs.length&&!split;i++){ const s=segs[i], L=Math.hypot(s.q[0]-s.p[0],s.q[1]-s.p[1]), u=[(s.q[0]-s.p[0])/L,(s.q[1]-s.p[1])/L];
+      for(const e of ends){ const d=[e[0]-s.p[0],e[1]-s.p[1]], t=d[0]*u[0]+d[1]*u[1], off=Math.abs(d[0]*u[1]-d[1]*u[0]); if(off<1e-6*L&&t>1e-6*L&&t<L*(1-1e-6)){ segs.splice(i,1,{p:s.p,q:[...e],t:s.t},{p:[...e],q:s.q,t:s.t}); split=true; break; } } }
+    if(!split) break; }
+  const pts=[], id=pt=>{ let k=pts.findIndex(o=>Math.hypot(o[0]-pt[0],o[1]-pt[1])<1e-6*(1+Math.abs(pt[0])+Math.abs(pt[1]))); if(k<0){ pts.push(pt); k=pts.length-1; } return k; };
+  segs.forEach(s=>{ s.a=id(s.p); s.b=id(s.q); }); if(segs.length>pts.length-1) return {err:'The walls form a closed cell: the shear center of closed sections needs the torsion compatibility condition (not done here).'};
+  const adj=pts.map(()=>[]); segs.forEach((s,i)=>{ adj[s.a].push(i); adj[s.b].push(i); });
+  const seen=new Set([0]), stack=[0]; while(stack.length){ const v=stack.pop(); for(const i of adj[v]){ const o=segs[i].a===v?segs[i].b:segs[i].a; if(!seen.has(o)){ seen.add(o); stack.push(o); } } } if(seen.size!==pts.length) return {err:'The walls are not all connected.'};
+  let A=0,Sy=0,Sz=0; segs.forEach(s=>{ s.L=Math.hypot(s.q[0]-s.p[0],s.q[1]-s.p[1]); A+=s.t*s.L; Sy+=s.t*s.L*(s.p[0]+s.q[0])/2; Sz+=s.t*s.L*(s.p[1]+s.q[1])/2; });
+  const yc=Sy/A, zc=Sz/A; let Iy=0,Iz=0,Iyz=0; segs.forEach(s=>{ const [y1,z1]=[s.p[0]-yc,s.p[1]-zc], [y2,z2]=[s.q[0]-yc,s.q[1]-zc]; s.P=[y1,z1]; s.Q=[y2,z2];
+    Iy+=s.t*s.L*(z1*z1+z1*z2+z2*z2)/3; Iz+=s.t*s.L*(y1*y1+y1*y2+y2*y2)/3; Iyz+=s.t*s.L*(2*y1*z1+y1*z2+y2*z1+2*y2*z2)/6; });
+  /* order: root = the point with most walls; each wall runs from its far (child) end toward the root */
+  let root=0; adj.forEach((l,k)=>{ if(l.length>adj[root].length) root=k; }); const order=[], par=new Map(), vis=new Set([root]);
+  const dfs=v=>{ for(const i of adj[v]){ const o=segs[i].a===v?segs[i].b:segs[i].a; if(vis.has(o)) continue; vis.add(o); dfs(o); segs[i].from=o; segs[i].to=v; order.push(i); } }; dfs(root);
+  return {segs,pts,A,yc,zc,Iy,Iz,Iyz,order,root}; }
+function shearFlow(T,Vy,Vz){ const {segs,order,Iy,Iz,Iyz}=T, D=Iy*Iz-Iyz*Iyz, a=(Vz*Iz-Vy*Iyz)/D, b=(Vy*Iy-Vz*Iyz)/D, inflow=new Map(); let Fy=0,Fz=0,Mx=0; const res=[];
+  for(const i of order){ const s=segs[i], fwd=s.from===s.a, P=fwd?s.P:s.Q, Q=fwd?s.Q:s.P, L=s.L, t=s.t, dy=(Q[0]-P[0])/L, dz=(Q[1]-P[1])/L, q0=inflow.get(s.from)||0;
+    const q=x=>q0-a*t*(P[1]*x+dz*x*x/2)-b*t*(P[0]*x+dy*x*x/2), F=q0*L-a*t*(P[1]*L*L/2+dz*L**3/6)-b*t*(P[0]*L*L/2+dy*L**3/6);
+    Fy+=F*dy; Fz+=F*dz; Mx+=(P[0]*dz-P[1]*dy)*F; inflow.set(s.to,(inflow.get(s.to)||0)+q(L)); res.push({i,P,Q,dy,dz,q,F,L}); }
+  return {res,Fy,Fz,Mx,rootQ:inflow.get(T.root)||0}; }
+function toolShearCenter(){ const su='mm'; const st=ui.scTxt||(ui.scTxt={pre:'channel',txt:SC_PRE.channel[1]});
+  const body=`<div class="tcols"><div class="tin"><label class="ck">Preset <select id="scP">${Object.entries(SC_PRE).map(([k,v])=>`<option value="${k}"${st.pre===k?' selected':''}>${v[0]}</option>`).join('')}<option value="own"${st.pre==='own'?' selected':''}>Own walls</option></select></label>
+    <p class="tnote" style="margin:4px 0 2px">Walls along the mid-line: y1 z1 y2 z2 t, one per line, in mm (any length unit works: the results come out in the same unit); z up, y to the right. Open sections only (no closed cell).</p><textarea id="scW" style="width:100%;height:96px;font:12px Consolas,monospace">${st.txt}</textarea>
+    <div id="scOut" class="tout"></div></div><div><canvas id="scCv" style="width:380px;height:360px;display:block"></canvas></div></div>`;
+  toolDlg('Shear Center (thin-walled open sections)',body,el=>{ const run=()=>{ const out=el.querySelector('#scOut'), T=thinWall(el.querySelector('#scW').value);
+      st.txt=el.querySelector('#scW').value; if(T.err){ out.innerHTML=`<p>${T.err}</p>`; return; }
+      const Z=shearFlow(T,0,1), Y=shearFlow(T,1,0), ysc=Z.Mx/Z.Fz, zsc=-Y.Mx/Y.Fy, ln=v=>`${fmtNum(v,'f',2)} ${su}`, fI=v=>`${fmtNum(v,'e',4)} ${su}⁴`;
+      const sym=Math.abs(T.Iyz)<1e-9*Math.max(T.Iy,T.Iz);
+      out.innerHTML=`<div class="feq"><div>A = Σt·L = ${fmtNum(T.A,'f',1)} ${su}²; centroid (${ln(T.yc)}, ${ln(T.zc)})</div><div>I<sub>y</sub> = ${fI(T.Iy)}, I<sub>z</sub> = ${fI(T.Iz)}, I<sub>yz</sub> = ${fI(T.Iyz)} (thin-wall: the walls' own bending about their mid-line is left out)</div>
+        <div>For V<sub>z</sub> = 1 kN: q(s) = q₀ − (V<sub>z</sub>I<sub>z</sub>/D)·∫z·t ds + (V<sub>z</sub>I<sub>yz</sub>/D)·∫y·t ds; ΣF<sub>z</sub> = ${fmtNum(Z.Fz,'f',6)}, ΣF<sub>y</sub> = ${fmtNum(Z.Fy,'e',2)}; M<sub>x</sub> about the centroid = ${fmtNum(Z.Mx,'f',3)} kN·${su} → <b>y<sub>sc</sub> = ${ln(ysc)}</b> from the centroid</div>
+        <div>For V<sub>y</sub> = 1 kN: ΣF<sub>y</sub> = ${fmtNum(Y.Fy,'f',6)}; M<sub>x</sub> = ${fmtNum(Y.Mx,'f',3)} kN·${su} → <b>z<sub>sc</sub> = ${ln(zsc)}</b> from the centroid</div>
+        <div>Shear center at (<b>${ln(T.yc+ysc)}</b>, <b>${ln(T.zc+zsc)}</b>) in the input coordinates${sym?'':'; the axes are not principal, so the I<sub>yz</sub> terms are kept'}.</div>
+        <div>Largest shear flow for V<sub>z</sub> = 1 kN: ${fmtNum(Math.max(...Z.res.flatMap(r=>[0,.25,.5,.75,1].map(k=>Math.abs(r.q(r.L*k))))),'e',4)} kN/${su}; τ = q/t.</div></div>
+        <p class="tnote">A transverse load through the shear center bends the section without twisting it. ${T.segs.length===3&&Math.abs(T.segs[0].L-T.segs[2].L)<1e-9&&st.pre==='channel'?`Check, channel with flanges b and web h of equal thickness: e = 3b²/(h + 6b) from the web.`:''}</p>`;
+      const [g,w,h]=TL.cv(el,'scCv'); let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; T.pts.forEach(([y,z])=>{ x0=Math.min(x0,y); x1=Math.max(x1,y); y0=Math.min(y0,z); y1=Math.max(y1,z); });
+      const ext=Math.max(x1-x0,y1-y0,1e-9), k=(Math.min(w,h)-90)/ext, cy0=(x0+x1)/2, cz0=(y0+y1)/2, X=y=>w/2+(y-cy0)*k, Yp=z=>h/2+6-(z-cz0)*k;
+      const qm=Math.max(...Z.res.flatMap(r=>[0,.5,1].map(t=>Math.abs(r.q(r.L*t)))),1e-30), qs=ext*.18*k/qm;
+      Z.res.forEach(r=>{ const nrm=[-r.dz,r.dy], n=24; g.fillStyle='rgba(208,0,0,.15)'; g.strokeStyle='#D00000'; g.lineWidth=1; g.beginPath();
+        for(let j=0;j<=n;j++){ const s=r.L*j/n, y=T.yc+r.P[0]+r.dy*s, z=T.zc+r.P[1]+r.dz*s, o=r.q(s)*qs; const px=X(y)+nrm[0]*o, py=Yp(z)-nrm[1]*o; j?g.lineTo(px,py):g.moveTo(px,py); }
+        g.lineTo(X(T.yc+r.Q[0]),Yp(T.zc+r.Q[1])); g.lineTo(X(T.yc+r.P[0]),Yp(T.zc+r.P[1])); g.closePath(); g.fill(); g.stroke(); });
+      T.segs.forEach(s=>{ g.strokeStyle='#0000FF'; g.lineWidth=Math.max(1.5,s.t*k); g.lineCap='butt'; g.beginPath(); g.moveTo(X(s.p[0]),Yp(s.p[1])); g.lineTo(X(s.q[0]),Yp(s.q[1])); g.stroke(); });
+      g.strokeStyle='#000'; g.lineWidth=1; const cx=X(T.yc), cz=Yp(T.zc); g.beginPath(); g.moveTo(cx-6,cz); g.lineTo(cx+6,cz); g.moveTo(cx,cz-6); g.lineTo(cx,cz+6); g.stroke(); TL.txt(g,'C',cx+9,cz-8,'#000','left');
+      const sx=X(T.yc+ysc), sz=Yp(T.zc+zsc); g.fillStyle='#D00000'; g.beginPath(); g.arc(sx,sz,4.5,0,7); g.fill(); TL.txt(g,'SC',sx+8,sz+10,'#D00000','left');
+      TL.txt(g,'Walls (blue), shear flow for Vz (red), C centroid, SC shear center',w/2,10,'#555'); };
+    el.querySelector('#scP').onchange=()=>{ const v=el.querySelector('#scP').value; st.pre=v; if(SC_PRE[v]) el.querySelector('#scW').value=SC_PRE[v][1]; run(); };
+    el.querySelector('#scW').oninput=()=>{ el.querySelector('#scP').value='own'; st.pre='own'; run(); }; run(); }); }
+
 /* ---- Torsion: circular shafts in segments (solid or hollow), τmax = T·c/J, φ = T·L/(G·J), J = π(d⁴ − di⁴)/32; and thin-walled closed
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */
 function toolTorsion(){ const tu=U('moment'), lu=U('len'), su=U('sec'), gu=U('E');

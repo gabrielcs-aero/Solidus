@@ -107,5 +107,5 @@ Useful topics that are not in these two syllabi, for later:
 - [x] Energy methods: strain energy, Castigliano's theorem and the unit-load method (Tools > Unit-Load Method and Strain Energy)
 - [x] Force method for indeterminate structures, compared with the stiffness solution (Tools > Force Method)
 - [x] Strain gauges and rosettes (Tools > Strain Rosette)
-- [ ] Shear center of open thin-walled sections
+- [x] Shear center of open thin-walled sections (Tools > Shear Center)
 - [ ] Thin-walled pressure vessels and curved beams
