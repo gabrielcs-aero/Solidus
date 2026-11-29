@@ -176,7 +176,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" id="bUndo" title="Undo (Ctrl+Z)"></button>
     <button class="ib" id="bRedo" title="Redo (Ctrl+Y)"></button>
     <span class="spacer"></span>
-    <span class="lbl">Load Case:</span><select disabled aria-label="Load case"><option>Load Case 01</option></select>
+    <span class="lbl">Load Case:</span><select id="lcSel" aria-label="Load case or combination"></select>
     <span class="sep"></span>
     <span class="lbl">Load Train:</span><select id="trainSel" aria-label="Load train"></select>
   </div>
@@ -193,8 +193,8 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" data-panel="lin" title="Linear Loading"></button>
     <button class="ib" data-panel="therm" title="Thermal Loading"></button>
     <span class="sep"></span>
-    <button class="tl" disabled title="Load cases (advanced edition)">Load<br>Case</button>
-    <button class="tl" disabled title="Load combinations (advanced edition)">Load<br>Cmb</button>
+    <button class="tl act" id="bLCase" title="Load Cases (FOpenTool: not in the free Ftool 4.01)">Load<br>Case</button>
+    <button class="tl act" id="bLCmb" title="Load Combinations (FOpenTool: not in the free Ftool 4.01)">Load<br>Cmb</button>
     <button class="tl act" id="bTrain" title="Load Train">Load<br>Train</button>
     <span id="modeBox" style="display:flex;align-items:center;gap:4px"></span>
     <span class="spacer"></span>

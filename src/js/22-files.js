@@ -1,5 +1,5 @@
 /* ================= Dialogs & files ================= */
-function dlg(title,body,onMount){ $('.dlg').classList.remove('wide'); $('#dlgT').textContent=title; $('#dlgB').innerHTML=body; $('#ov').hidden=false; if(onMount) onMount($('#dlgB')); const f=$('#dlgB').querySelector('input,select,textarea,button'); if(f) f.focus(); }
+function dlg(title,body,onMount){ $('.dlg').classList.remove('wide'); $('#dlgT').textContent=title; { const o=$('#dlgB'), n=o.cloneNode(false); o.replaceWith(n); }   /* a fresh element: listeners of the previous dialog go away */ $('#dlgB').innerHTML=body; $('#ov').hidden=false; if(onMount) onMount($('#dlgB')); const f=$('#dlgB').querySelector('input,select,textarea,button'); if(f) f.focus(); }
 function closeDlg(){ $('#ov').hidden=true; }
 $('#ov').addEventListener('click',e=>{ if(e.target===$('#ov')||e.target.closest('[data-close]')) closeDlg(); });
 // Credits, laid out like Ftool's: name, version, credits, link, date, disclaimer; Close and a language button.

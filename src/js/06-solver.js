@@ -100,14 +100,8 @@ function memberEnd(r,D,qfAll,qfSpan){ const ue=r.dofs.map(d=>D[d]), ul=r.T.map(r
   if(r.C.length){ const rhs=r.C.map(ci=>{ let s=qfAll[ci]; for(let q=0;q<6;q++) if(!r.C.includes(q)) s+=r.k[ci][q]*ul[q]; return s; });
     r.C.forEach((ci,x)=>{ let v=0; for(let y=0;y<r.C.length;y++) v-=r.Ci[x][y]*rhs[y]; ul[ci]=v; }); }
   const q=r.k.map((row,i)=>row.reduce((a,v,t)=>a+v*ul[t],0)+qfSpan[i]); return {ul,q}; }
-function analyze(Md){
-  const S=buildSystem(Md); if(S.error) return S;
-  const {Dp,D}=solveFor(S,S.F); const nd=S.nd, R=new Float64Array(nd);
-  for(let i=0;i<nd;i++) if(S.fixed[i]===1){ let s=-S.F[i]; for(let j=0;j<nd;j++) s+=S.K[i][j]*Dp[j]; R[i]=s; }
-  for(const [i,k] of S.spr) R[i]=-k*Dp[i];   /* spring reactions, in the support axes, as Ftool reports them */
-  S.hasR=i=>S.fixed[i]===1||S.spr.some(s=>s[0]===i);
-  S.D=D; S.R=R; S.rm=new Map();
-  for(const r of S.recs){ const {ul,q}=memberEnd(r,D,r.qfAll,r.qf); r.ul=ul; r.q=q; const L=r.L;
+/* Result functions of a member from its end displacements r.ul, end forces r.q and member loads (pi, pj, wi, wj); also used for load combinations */
+function memberFns(r){ const ul=r.ul, q=r.q, L=r.L;
     r.N=x=>-q[0]-(r.pi*x+(r.pj-r.pi)*x*x/(2*L));
     r.V=x=>q[1]+r.wi*x+(r.wj-r.wi)*x*x/(2*L);
     r.Mf=x=>-q[2]+q[1]*x+r.wi*x*x/2+(r.wj-r.wi)*x**3/(6*L);
@@ -120,6 +114,15 @@ function analyze(Md){
       return (-6*xi+6*xi*xi)/L*ul[1]+(1-4*xi+3*xi*xi)*ul[2]+(6*xi-6*xi*xi)/L*ul[4]+(-2*xi+3*xi*xi)*ul[5]
         +r.wi*2*x*(L-x)*(L-2*x)/(24*EI)+(r.wj-r.wi)*(2*x*(L-x)*(L-2*x)*(L+x)+x*x*(L-x)**2)/(120*L*EI); };
     r.val=(qn,x)=>qn==='N'?r.N(x):qn==='V'?r.sg*r.V(x):r.sg*r.Mf(x);
+  return r; }
+function analyze(Md){
+  const S=buildSystem(Md); if(S.error) return S;
+  const {Dp,D}=solveFor(S,S.F); const nd=S.nd, R=new Float64Array(nd);
+  for(let i=0;i<nd;i++) if(S.fixed[i]===1){ let s=-S.F[i]; for(let j=0;j<nd;j++) s+=S.K[i][j]*Dp[j]; R[i]=s; }
+  for(const [i,k] of S.spr) R[i]=-k*Dp[i];   /* spring reactions, in the support axes, as Ftool reports them */
+  S.hasR=i=>S.fixed[i]===1||S.spr.some(s=>s[0]===i);
+  S.D=D; S.R=R; S.rm=new Map();
+  for(const r of S.recs){ const {ul,q}=memberEnd(r,D,r.qfAll,r.qf); r.ul=ul; r.q=q; memberFns(r);
     S.rm.set(r.m.id,r); }
   S.ok=true; return S;
 }

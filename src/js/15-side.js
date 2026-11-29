@@ -171,7 +171,7 @@ function infoText(i){ const o=[], P2=(s='')=>o.push(s);
       const ld=item('nodal',n.load); P2(); if(ld){ P2(` Nodal Forces: ${ld.name}`); P2(`  Fx = ${fqu('force',ld.fx)}`); P2(`  Fy = ${fqu('force',ld.fy)}`); P2(`  Mz = ${fqu('moment',ld.mz)}`); } else { P2(' Nodal Forces:'); P2('  None.'); } } }
   if(i.t==='m'){ const m=memById(i.id); if(!m) return ''; const a=nodeById(m.i), b=nodeById(m.j), L=Math.hypot(b.x-a.x,b.y-a.y);
     if(ui.res&&RES&&RES.ok){ const r=RES.rm.get(m.id); if(!r) return '';
-      if(ui.res==='diag'&&ui.q==='D'){ P2('Member'); P2(' Deformed'); P2(' Configuration'); P2(); P2(' Load Case:'); P2('  Load Case 01'); P2();
+      if(ui.res==='diag'&&ui.q==='D'){ P2('Member'); P2(' Deformed'); P2(' Configuration'); P2(); P2(ui.lcView&&ui.lcView.t==='k'?' Load Combination:':' Load Case:'); P2(`  ${lcViewName()}`); P2();
         for(const [lab,x] of [['Init:',0],['End:',r.L]]){ const d=r.defl(x); P2(` ${lab}`); P2(`  Dx = ${fmtNum(toD('disp',d[0]),'e',3)} ${U('disp')}`); P2(`  Dy = ${fmtNum(toD('disp',d[1]),'e',3)} ${U('disp')}`); P2(`  Rz = ${fmtNum(toD('rot',r.rotAt(x)),'e',3)} ${U('rot')}`); } }
       else if(ui.res==='diag'&&ui.q!=='S'){ const nm=QN[ui.q][0], cat=QN[ui.q][1]; P2('Member'); P2(` ${nm}`); P2(' Diagram Results'); P2(); P2(' Load Case:'); P2('  Load Case 01'); P2();
         P2(' Init:'); P2(`  ${fqu(cat,r.val(ui.q,0))}`); P2(' End:'); P2(`  ${fqu(cat,r.val(ui.q,r.L))}`);

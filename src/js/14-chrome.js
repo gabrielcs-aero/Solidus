@@ -4,7 +4,8 @@ function renderTop(){
   $$('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',!ui.res&&b.dataset.tool===ui.tool));
   $$('[data-panel]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.panel===ui.panel));
   $$('[data-rmode]').forEach(b=>b.setAttribute('aria-pressed',ui.res===b.dataset.rmode));
-  $$('[data-q]').forEach(b=>{ b.setAttribute('aria-pressed',!!ui.res&&ui.q===b.dataset.q); b.disabled=(ui.res==='il'||ui.res==='env')&&'DSF'.includes(b.dataset.q); });
+  $$('[data-q]').forEach(b=>{ b.setAttribute('aria-pressed',!!ui.res&&ui.q===b.dataset.q); b.disabled=(ui.res==='il'||ui.res==='env')&&'DSF'.includes(b.dataset.q)||!!ui.lcView&&b.dataset.q==='F'; });
+  renderLcSel();
   $('#bIlPick').hidden=ui.res!=='il'; $('#bIlPick').setAttribute('aria-pressed',ui.ilPick);
   { const ts=$('#trainSel'), opts=`<option value="">NONE</option>`+L_('train').map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join(''); if(ts.dataset.o!==opts){ ts.innerHTML=opts; ts.dataset.o=opts; } ts.value=M.cur.train||''; ts.disabled=!!ui.res&&ui.res!=='il'; $('#bTrain').setAttribute('aria-pressed',ui.panel==='train'); }
   $('#bKbd').setAttribute('aria-pressed',ui.kbd); $('#bTrf').setAttribute('aria-pressed',ui.panel==='trf');
@@ -81,8 +82,8 @@ function drawEnv(){ const env=ui.env; if(!env) return; const P=C(), q=env.q, mpo
 const ENV_NM={N:'Axial',V:'Shear',M:'Bending'};
 function envQuery(hm){ const r=RES.rm.get(hm.m.id); if(!r||!ui.env) return; let x=hm.t*r.L;
   if(M.step>0){ const st=stepXs(r.L,M.step); x=st.reduce((b,v)=>Math.abs(v-x)<Math.abs(b-x)?v:b,st[0]); }   /* as in Ftool, with a step the query snaps to the step stations */
-  const e=envAt(ui.env.E,r,x,ui.env.q,item('train',ui.env.tr)), cat=QN[ui.env.q][1]; ui.pq={mid:r.m.id,x,env:e};
-  ui.msg=`${ENV_NM[ui.env.q]} load-train envelopes at local pos.: x = ${fqu('len',x)}  L = ${fqu('len',r.L)}  -  Max. Val.: ${fqu(cat,e.max)} - Min. Val.: ${fqu(cat,e.min)}`; }
+  const e=ui.env.cmb?cmbEnvAt(r,x,ui.env.q):envAt(ui.env.E,r,x,ui.env.q,item('train',ui.env.tr)), cat=QN[ui.env.q][1]; ui.pq={mid:r.m.id,x,env:e};
+  ui.msg=`${ENV_NM[ui.env.q]} ${ui.env.cmb?'combination':'load-train'} envelopes at local pos.: x = ${fqu('len',x)}  L = ${fqu('len',r.L)}  -  Max. Val.: ${fqu(cat,e.max)} - Min. Val.: ${fqu(cat,e.min)}`; }
 function drawEnvQuery(){ const pq=ui.pq, r=pq&&pq.env&&RES.rm.get(pq.mid); if(!r) return; const P=C(), q=ui.env.q, a=nodeById(r.m.i), bx=a.x+r.c*pq.x, by=a.y+r.s*pq.x, b=toS(bx,by), cat=QN[q][1];
   const side=q==='M'?r.low.map(v=>v*(M.opt.mPos==='tension'?1:-1)):r.up, ang=M.disp.transv?readAng(r.s,r.c)+Math.PI/2:readAng(r.c,-r.s);
   for(const v of [pq.env.max,pq.env.min]){ const w=offWorld(v), o=toS(bx+side[0]*w,by+side[1]*w); ctx.strokeStyle=P.sel; ctx.lineWidth=1; line(...b,...o);

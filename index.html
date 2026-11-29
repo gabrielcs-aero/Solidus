@@ -176,7 +176,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" id="bUndo" title="Undo (Ctrl+Z)"></button>
     <button class="ib" id="bRedo" title="Redo (Ctrl+Y)"></button>
     <span class="spacer"></span>
-    <span class="lbl">Load Case:</span><select disabled aria-label="Load case"><option>Load Case 01</option></select>
+    <span class="lbl">Load Case:</span><select id="lcSel" aria-label="Load case or combination"></select>
     <span class="sep"></span>
     <span class="lbl">Load Train:</span><select id="trainSel" aria-label="Load train"></select>
   </div>
@@ -193,8 +193,8 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" data-panel="lin" title="Linear Loading"></button>
     <button class="ib" data-panel="therm" title="Thermal Loading"></button>
     <span class="sep"></span>
-    <button class="tl" disabled title="Load cases (advanced edition)">Load<br>Case</button>
-    <button class="tl" disabled title="Load combinations (advanced edition)">Load<br>Cmb</button>
+    <button class="tl act" id="bLCase" title="Load Cases (FOpenTool: not in the free Ftool 4.01)">Load<br>Case</button>
+    <button class="tl act" id="bLCmb" title="Load Combinations (FOpenTool: not in the free Ftool 4.01)">Load<br>Cmb</button>
     <button class="tl act" id="bTrain" title="Load Train">Load<br>Train</button>
     <span id="modeBox" style="display:flex;align-items:center;gap:4px"></span>
     <span class="spacer"></span>
@@ -698,14 +698,8 @@ function memberEnd(r,D,qfAll,qfSpan){ const ue=r.dofs.map(d=>D[d]), ul=r.T.map(r
   if(r.C.length){ const rhs=r.C.map(ci=>{ let s=qfAll[ci]; for(let q=0;q<6;q++) if(!r.C.includes(q)) s+=r.k[ci][q]*ul[q]; return s; });
     r.C.forEach((ci,x)=>{ let v=0; for(let y=0;y<r.C.length;y++) v-=r.Ci[x][y]*rhs[y]; ul[ci]=v; }); }
   const q=r.k.map((row,i)=>row.reduce((a,v,t)=>a+v*ul[t],0)+qfSpan[i]); return {ul,q}; }
-function analyze(Md){
-  const S=buildSystem(Md); if(S.error) return S;
-  const {Dp,D}=solveFor(S,S.F); const nd=S.nd, R=new Float64Array(nd);
-  for(let i=0;i<nd;i++) if(S.fixed[i]===1){ let s=-S.F[i]; for(let j=0;j<nd;j++) s+=S.K[i][j]*Dp[j]; R[i]=s; }
-  for(const [i,k] of S.spr) R[i]=-k*Dp[i];   /* spring reactions, in the support axes, as Ftool reports them */
-  S.hasR=i=>S.fixed[i]===1||S.spr.some(s=>s[0]===i);
-  S.D=D; S.R=R; S.rm=new Map();
-  for(const r of S.recs){ const {ul,q}=memberEnd(r,D,r.qfAll,r.qf); r.ul=ul; r.q=q; const L=r.L;
+/* Result functions of a member from its end displacements r.ul, end forces r.q and member loads (pi, pj, wi, wj); also used for load combinations */
+function memberFns(r){ const ul=r.ul, q=r.q, L=r.L;
     r.N=x=>-q[0]-(r.pi*x+(r.pj-r.pi)*x*x/(2*L));
     r.V=x=>q[1]+r.wi*x+(r.wj-r.wi)*x*x/(2*L);
     r.Mf=x=>-q[2]+q[1]*x+r.wi*x*x/2+(r.wj-r.wi)*x**3/(6*L);
@@ -718,6 +712,15 @@ function analyze(Md){
       return (-6*xi+6*xi*xi)/L*ul[1]+(1-4*xi+3*xi*xi)*ul[2]+(6*xi-6*xi*xi)/L*ul[4]+(-2*xi+3*xi*xi)*ul[5]
         +r.wi*2*x*(L-x)*(L-2*x)/(24*EI)+(r.wj-r.wi)*(2*x*(L-x)*(L-2*x)*(L+x)+x*x*(L-x)**2)/(120*L*EI); };
     r.val=(qn,x)=>qn==='N'?r.N(x):qn==='V'?r.sg*r.V(x):r.sg*r.Mf(x);
+  return r; }
+function analyze(Md){
+  const S=buildSystem(Md); if(S.error) return S;
+  const {Dp,D}=solveFor(S,S.F); const nd=S.nd, R=new Float64Array(nd);
+  for(let i=0;i<nd;i++) if(S.fixed[i]===1){ let s=-S.F[i]; for(let j=0;j<nd;j++) s+=S.K[i][j]*Dp[j]; R[i]=s; }
+  for(const [i,k] of S.spr) R[i]=-k*Dp[i];   /* spring reactions, in the support axes, as Ftool reports them */
+  S.hasR=i=>S.fixed[i]===1||S.spr.some(s=>s[0]===i);
+  S.D=D; S.R=R; S.rm=new Map();
+  for(const r of S.recs){ const {ul,q}=memberEnd(r,D,r.qfAll,r.qf); r.ul=ul; r.q=q; memberFns(r);
     S.rm.set(r.m.id,r); }
   S.ok=true; return S;
 }
@@ -1667,14 +1670,16 @@ function draw(){ if(!W) return; ctx.setTransform(dpr,0,0,dpr,0,0); const P=C(); 
   $('#stage').style.background=P.bg; drawGrid(); drawDims();
   const res=ui.res&&RES&&RES.ok;
   drawModel(res);
-  if(res){ const fb=fbdOn(); if(ui.res==='diag'){ if(ui.q==='D') drawDeformed(); else if(ui.q==='S'){ drawStressAlong(); drawCut(); } else if(fb){ drawLoads(); drawFBD(); } else drawDiagram(); } else if(ui.res==='il'){ drawIL(); drawILTrain(); } else if(ui.res==='env') drawEnv(); if(ui.res==='env') drawEnvQuery(); else drawQuery(); if(!fb){ drawReactions(); if(M.disp.loadRes) drawLoads(); } }
+  if(res){ const fb=fbdOn(); if(ui.res==='diag'){ if(ui.q==='D') drawDeformed(); else if(ui.q==='S'){ drawStressAlong(); drawCut(); } else if(fb){ drawLoads(); drawFBD(); } else drawDiagram(); } else if(ui.res==='il'){ drawIL(); drawILTrain(); } else if(ui.res==='env') drawEnv(); if(ui.res==='env') drawEnvQuery(); else drawQuery(); if(!fb){ drawReactions(); if(M.disp.loadRes&&!ui.lcView) drawLoads(); } }
   else if(M.disp.loadEdit){ drawLoads(); drawTrainPreview(); }
   drawTool(); updateStatus(); }
 
 /* ================= Results control ================= */
-function recompute(){ RES=analyze(M); if(!RES.ok){ ui.msg=RES.error; return; } if(ui.res==='env'){ const tr=item('train',M.cur.train); ui.env=tr?computeEnv(RES,ui.envPath||[],tr,ui.q):null; if(!ui.env){ exitResults(); ui.tool='select'; return; } } if(ui.res==='il'&&ui.il){ const T=RES.rm.get(ui.il.tid); ui.il=T?influence(RES,ui.il.tid,Math.min(ui.il.xs,T.L),ui.q):null; } if(ui.res==='il') ilTrainCalc(); }
+function recompute(){ RES=lcResults(); if(!RES.ok){ ui.msg=RES.error; return; } if(ui.res==='env'&&ui.lcView&&ui.lcView.t==='env'){ ui.env=cmbEnv(RES,ui.q); if(!ui.env){ ui.lcView=null; exitResults(); ui.tool='select'; } return; } if(ui.res==='env'){ const tr=item('train',M.cur.train); ui.env=tr?computeEnv(RES,ui.envPath||[],tr,ui.q):null; if(!ui.env){ exitResults(); ui.tool='select'; return; } } if(ui.res==='il'&&ui.il){ const T=RES.rm.get(ui.il.tid); ui.il=T?influence(RES,ui.il.tid,Math.min(ui.il.xs,T.L),ui.q):null; } if(ui.res==='il') ilTrainCalc(); }
 function enterResults(mode,q){
-  if(mode==='env'){ // as in Ftool: a target load train and a continuous path of selected members are needed
+  if(mode!=='env'&&ui.lcView&&ui.lcView.t==='env') ui.lcView=null;
+  if(mode==='env'&&ui.lcView&&ui.lcView.t==='env'){ if(!q&&'DSF'.includes(ui.q)) ui.q='M'; }
+  else if(mode==='env'){ // as in Ftool: a target load train and a continuous path of selected members are needed
     if(!item('train',M.cur.train)){ msgBox('It is not possible to get load-train envelopes.\n\nSelect target load-train.'); return; }
     const ids=selMembers().map(m=>m.id), S=buildSystem(M); if(S.error){ ui.msg=S.error; renderTop(); return; }
     if(!trainPath(analyze(M),ids)){ msgBox('It is not possible to get load-train envelopes.\n\nSelect members forming a continuous load-train path.\nThen press button (axial, shear, or bending)\nfor target load-train envelopes.'); return; }
@@ -1685,26 +1690,81 @@ function enterResults(mode,q){
       if(!(ids.length?trainPath(S,ids):defaultTrainPath(S))){ clearSel(); msgBox(IL_TRAIN_ALERT); renderAll(); return; } } }
   ui.pq=null; if(q) ui.q=q; ui.res=mode; if(mode==='il'&&'DSF'.includes(ui.q)) ui.q='M'; ui.scaleVal={}; ui.pot=0; $('#pot').value=0; ui.tool='results'; ui.pts=[]; ui.info=null; recompute();
   if(mode==='il'&&!ui.il){ ui.ilPick=true; } renderAll(); }
-function exitResults(){ ui.fbd=null; ui.pq=null; ui.res=null; ui.il=null; ui.ilTr=null; ui.env=null; RES=null; ui.info=null; $('#ssv').hidden=true; }
+function exitResults(){ ui.lcView=null; ui.fbd=null; ui.pq=null; ui.res=null; ui.il=null; ui.ilTr=null; ui.env=null; RES=null; ui.info=null; $('#ssv').hidden=true; }
 function resMsg(){ if(!RES||!RES.ok) return RES?RES.error:''; const w=RES.warn&&RES.warn.length?RES.warn[0]+'  ':'';
   if(ui.res==='diag'&&ui.q==='F') return w+(ui.fbd?(ui.fbd.t==='tc'?`Method of sections: members ${ui.fbd.ids.join(', ')} cut. Shift+click members to change the cut.`:`Free-body diagram of ${ui.fbd.t==='m'?`member ${ui.fbd.id}, cut at x = ${fqu('len',ui.fbd.x)}`:`node ${ui.fbd.id}`}. Click another point, member or node, or empty space for the whole structure.`):`Free-body diagram of the whole structure. Click a member (sets a cut there) or a node to isolate it.${M.opt.truss?' Shift+click members to cut the truss (method of sections).':''}`);
   if(ui.res==='diag'&&ui.q==='S') return w+(ui.cut?'Section stresses shown. Click another point on a member to move the cut.':'Select a point on a member to see the stresses in its cross-section.')+((ui.sAlong??'nl')!=='none'?' Along the members: red tension, blue compression.':'');
   return w+resMsgBase(); }
 function resMsgBase(){ const nm={N:'axial force',V:'shear force',M:'bending moment',D:'deformed configuration'}[ui.q];
-  if(ui.res==='env') return `Select a point on a member to get ${nm} envelope results.`;
+  if(ui.res==='env') return `Select a point on a member to get ${nm} envelope results${ui.lcView&&ui.lcView.t==='env'?' (all load combinations)':''}.`;
   if(ui.res==='il'){ const il=ui.il, T=il&&RES.rm.get(il.tid);
     if(T&&ui.ilTr) return ilTrainMsg();
     if(T&&ui.ilPick) return `${nm[0].toUpperCase()+nm.slice(1)} influence line for section at local pos.: x = ${fqu('len',il.xs)}  L = ${fqu('len',T.L)}`;
     return ui.ilPick?`Indicate a member section for which to display a ${nm} influence line.`:`Select a point on a member to get the ${nm} influence line value.`; }
   return `Select a point on a member to get ${nm} result.`; }
 
+/* ================= Load cases and combinations (a FOpenTool improvement: these buttons are disabled in the free Ftool 4.01) =================
+   The current load case lives in the model (node.load, member.ld), so every load panel edits it; the other cases are kept as snapshots in
+   M.lcases[k].snap and swapped in by lcSwitch(). A combination is Σ f_k·(case k): every result is linear in the loads, so its displacements,
+   reactions, member end forces and member loads are the sums of the cases', and memberFns() rebuilds the member functions from them.
+   The envelope of the combinations (max and min at each station over all combinations) is drawn and queried like a load-train envelope.
+   Prescribed support displacements belong to the supports, so they act in every case. .ftl files keep the current case only. */
+function lcInit(){ if(!M.lcases||!M.lcases.length){ M.lcases=[{id:1,name:'Load Case 01',snap:null}]; M.lcur=1; } if(!M.combos) M.combos=[]; if(!M.lcases.some(c=>c.id===M.lcur)) M.lcur=M.lcases[0].id; }
+function lcSnap(Md=M){ return {nodes:Object.fromEntries(Md.nodes.map(n=>[n.id,n.load??null])),members:Object.fromEntries(Md.members.map(m=>[m.id,{...m.ld}]))}; }
+function lcApply(Md,snap){ Md.nodes.forEach(n=>{ n.load=snap&&snap.nodes[n.id]!=null?snap.nodes[n.id]:null; }); Md.members.forEach(m=>{ const l=snap&&snap.members[m.id]; m.ld={u:l?.u??null,l:l?.l??null,t:l?.t??null,e:l?.e??null}; }); }
+function lcName(id){ const c=(M.lcases||[]).find(x=>x.id===id); return c?c.name:'Load Case 01'; }
+function lcViewName(){ const v=ui.lcView; if(v&&v.t==='k') return (M.combos.find(c=>c.id===v.id)||{name:'Combination'}).name; if(v&&v.t==='env') return 'Envelope of combinations'; return lcName(M.lcur); }
+function lcSwitch(id){ lcInit(); if(id===M.lcur) return; const cur=M.lcases.find(c=>c.id===M.lcur), nx=M.lcases.find(c=>c.id===id); if(!nx) return; cur.snap=lcSnap(); lcApply(M,nx.snap); nx.snap=null; M.lcur=id; }
+function lcModel(id){ const c=JSON.parse(JSON.stringify(M)); if(id!==M.lcur){ const k=(M.lcases||[]).find(x=>x.id===id); lcApply(c,k?k.snap:null); } return c; }
+function lcCombine(cmb){ if(!cmb) return analyze(M); const base=analyze(M); if(!base.ok) return base;
+  const Ss=M.lcases.map(c=>[c,+(cmb.f[c.id]||0)]).filter(([,f])=>f).map(([c,f])=>[c.id===M.lcur?analyze(M):analyze(lcModel(c.id)),f]); const bad=Ss.find(([S])=>!S.ok); if(bad) return bad[0];
+  base.D=new Float64Array(base.nd); base.R=new Float64Array(base.nd); for(const [S,f] of Ss) for(let i=0;i<base.nd;i++){ base.D[i]+=f*S.D[i]; base.R[i]+=f*S.R[i]; }
+  for(const r of base.recs){ const acc={ul:new Array(6).fill(0),q:new Array(6).fill(0),pi:0,pj:0,wi:0,wj:0};
+    for(const [S,f] of Ss){ const o=S.rm.get(r.m.id); for(let k=0;k<6;k++){ acc.ul[k]+=f*o.ul[k]; acc.q[k]+=f*o.q[k]; } for(const k of ['pi','pj','wi','wj']) acc[k]+=f*o[k]; }
+    Object.assign(r,acc); memberFns(r); }
+  base.combo=cmb; base.warn=[...new Set(Ss.flatMap(([S])=>S.warn||[]))]; return base; }
+function lcResults(){ const v=ui.lcView; if(v&&v.t==='k'){ const c=(M.combos||[]).find(x=>x.id===v.id); if(c) return lcCombine(c); ui.lcView=null; } return analyze(M); }
+/* envelope of all combinations, in the shape drawEnv() uses: {mem: Map(member id → [{x, max, min}]), q} */
+function cmbEnv(S,qn){ const Ss=(M.combos||[]).map(c=>lcCombine(c)).filter(s=>s.ok); if(!Ss.length) return null; let ext=0; M.nodes.forEach(n=>{ ext=Math.max(ext,Math.abs(n.x),Math.abs(n.y)); });
+  const mem=new Map(); for(const T of S.recs){ const xs=new Set(samplesX(T,M.step)); const n=Math.max(8,Math.ceil(T.L/(Math.max(ext,1e-9)/60))); for(let k=0;k<=n;k++) xs.add(T.L*k/n);
+    mem.set(T.m.id,[...xs].sort((a,b)=>a-b).map(x=>{ const v=Ss.map(s=>s.rm.get(T.m.id).val(qn,x)); return {x,max:Math.max(...v),min:Math.min(...v)}; })); }
+  return {mem,q:qn,cmb:true,Ss}; }
+function cmbEnvAt(r,x,qn){ const v=ui.env.Ss.map(s=>s.rm.get(r.m.id).val(qn,x)); return {max:Math.max(...v),min:Math.min(...v)}; }
+
+/* ---- dialogs ---- */
+function dlgCases(){ lcInit(); const body=()=>`<p style="margin:0">The current load case is the one the load panels edit; the analysis, diagrams and reports use it. Combinations are set with Load Cmb.</p>
+    <table class="mt" style="min-width:380px"><tr><th style="text-align:left">Current</th><th style="text-align:left">Name</th><th></th></tr>${M.lcases.map(c=>`<tr><td><input type="radio" name="lcCur" value="${c.id}"${c.id===M.lcur?' checked':''}></td><td style="text-align:left"><input data-lcn="${c.id}" value="${esc(c.name)}" style="width:200px;height:21px"></td><td>${M.lcases.length>1?`<button class="pb" data-lcdel="${c.id}">Delete</button>`:''}</td></tr>`).join('')}</table>
+    <div class="btnrow" style="justify-content:flex-start"><button class="pb" data-lcnew>New load case</button><button class="pb" data-lccopy>Copy current case</button><span class="spacer"></span><button class="pb def" data-close>Close</button></div>`;
+  dlg('Load Cases',body(),el=>{ const re=()=>{ el.innerHTML=body(); }, newId=()=>Math.max(0,...M.lcases.map(c=>c.id))+1, pad=n=>String(n).padStart(2,'0');
+    el.addEventListener('change',e=>{ const t=e.target; if(t.name==='lcCur'){ commit(()=>lcSwitch(+t.value)); re(); } else if(t.dataset.lcn){ const c=M.lcases.find(x=>x.id===+t.dataset.lcn); if(c&&t.value.trim()) commit(()=>{ c.name=t.value.trim(); }); } });
+    el.addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
+      if(t.dataset.lcnew!=null){ commit(()=>{ const id=newId(); M.lcases.push({id,name:`Load Case ${pad(id)}`,snap:{nodes:{},members:{}}}); lcSwitch(id); }); re(); }
+      else if(t.dataset.lccopy!=null){ commit(()=>{ const id=newId(); M.lcases.push({id,name:`${lcName(M.lcur)} (copy)`,snap:lcSnap()}); lcSwitch(id); }); re(); }
+      else if(t.dataset.lcdel){ const id=+t.dataset.lcdel; commit(()=>{ if(id===M.lcur) lcSwitch(M.lcases.find(c=>c.id!==id).id); M.lcases=M.lcases.filter(c=>c.id!==id); M.combos.forEach(k=>{ delete k.f[id]; }); }); re(); } }); }); }
+function dlgCombos(){ lcInit(); const body=()=>`<p style="margin:0">A combination adds the load cases multiplied by their factors. Choose it in the Load Case box to see its results, or "Envelope of combinations" for the largest and smallest values of N, V and M over all of them.</p>
+    <table class="mt"><tr><th style="text-align:left">Combination</th>${M.lcases.map(c=>`<th>${esc(c.name)}</th>`).join('')}<th></th></tr>${M.combos.map(k=>`<tr><td style="text-align:left"><input data-kn="${k.id}" value="${esc(k.name)}" style="width:150px;height:21px"></td>${M.lcases.map(c=>`<td><input data-kf="${k.id}:${c.id}" value="${fmtNum(+(k.f[c.id]||0),'f',2)}" style="width:56px"></td>`).join('')}<td><button class="pb" data-kdel="${k.id}">Delete</button></td></tr>`).join('')}</table>
+    <div class="btnrow" style="justify-content:flex-start"><button class="pb" data-knew>New combination</button><span class="spacer"></span><button class="pb def" data-close>Close</button></div>`;
+  dlg('Load Combinations',body(),el=>{ const re=()=>{ el.innerHTML=body(); }, pad=n=>String(n).padStart(2,'0');
+    el.addEventListener('change',e=>{ const t=e.target; if(t.dataset.kn){ const k=M.combos.find(x=>x.id===+t.dataset.kn); if(k&&t.value.trim()) commit(()=>{ k.name=t.value.trim(); }); }
+      else if(t.dataset.kf){ const [kid,cid]=t.dataset.kf.split(':').map(Number), k=M.combos.find(x=>x.id===kid), v=pnum(t.value); if(k&&v!=null) commit(()=>{ k.f[cid]=v; }); } });
+    el.addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
+      if(t.dataset.knew!=null){ commit(()=>{ const id=Math.max(0,...M.combos.map(k=>k.id))+1; M.combos.push({id,name:`Combination ${pad(id)}`,f:Object.fromEntries(M.lcases.map(c=>[c.id,1]))}); }); re(); }
+      else if(t.dataset.kdel){ const id=+t.dataset.kdel; commit(()=>{ M.combos=M.combos.filter(k=>k.id!==id); if(ui.lcView&&ui.lcView.id===id) ui.lcView=null; }); re(); } }); }); }
+function renderLcSel(){ lcInit(); const s=$('#lcSel'), opts=M.lcases.map(c=>`<option value="c${c.id}">${esc(c.name)}</option>`).join('')+(M.combos.length?M.combos.map(k=>`<option value="k${k.id}">${esc(k.name)}</option>`).join('')+'<option value="env">Envelope of combinations</option>':'');
+  if(s.dataset.o!==opts){ s.innerHTML=opts; s.dataset.o=opts; } const v=ui.lcView; s.value=v&&v.t==='k'?'k'+v.id:v&&v.t==='env'?'env':'c'+M.lcur; s.disabled=ui.res==='il'||(ui.res==='env'&&!(v&&v.t==='env')); }
+$('#lcSel').onchange=e=>{ const v=e.target.value;
+  if(v[0]==='c'){ const id=+v.slice(1); const was=ui.lcView; ui.lcView=null; if(was&&was.t==='env'&&ui.res==='env'){ ui.res=null; enterResults('diag','M'); } if(id!==M.lcur) commit(()=>lcSwitch(id)); else { if(ui.res) recompute(); renderAll(); } return; }
+  if(v[0]==='k'){ ui.lcView={t:'k',id:+v.slice(1)}; if(ui.q==='F') ui.q='M'; if(ui.res==='env'||!ui.res){ ui.res=null; enterResults('diag','NVMDS'.includes(ui.q)?ui.q:'M'); } else { recompute(); renderAll(); } return; }
+  ui.lcView={t:'env'}; enterResults('env','NVM'.includes(ui.q)?ui.q:'M'); };
+$('#bLCase').onclick=()=>dlgCases(); $('#bLCmb').onclick=()=>dlgCombos();
 /* ================= Chrome rendering ================= */
 const MODE_NAMES={none:'None',select:'Selection',member:'Insert Member',node:'Insert Node',dim:'Insert Dimension Line',zoom:'Zoom Window',trf:'Transform'};
 function renderTop(){
   $$('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',!ui.res&&b.dataset.tool===ui.tool));
   $$('[data-panel]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.panel===ui.panel));
   $$('[data-rmode]').forEach(b=>b.setAttribute('aria-pressed',ui.res===b.dataset.rmode));
-  $$('[data-q]').forEach(b=>{ b.setAttribute('aria-pressed',!!ui.res&&ui.q===b.dataset.q); b.disabled=(ui.res==='il'||ui.res==='env')&&'DSF'.includes(b.dataset.q); });
+  $$('[data-q]').forEach(b=>{ b.setAttribute('aria-pressed',!!ui.res&&ui.q===b.dataset.q); b.disabled=(ui.res==='il'||ui.res==='env')&&'DSF'.includes(b.dataset.q)||!!ui.lcView&&b.dataset.q==='F'; });
+  renderLcSel();
   $('#bIlPick').hidden=ui.res!=='il'; $('#bIlPick').setAttribute('aria-pressed',ui.ilPick);
   { const ts=$('#trainSel'), opts=`<option value="">NONE</option>`+L_('train').map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join(''); if(ts.dataset.o!==opts){ ts.innerHTML=opts; ts.dataset.o=opts; } ts.value=M.cur.train||''; ts.disabled=!!ui.res&&ui.res!=='il'; $('#bTrain').setAttribute('aria-pressed',ui.panel==='train'); }
   $('#bKbd').setAttribute('aria-pressed',ui.kbd); $('#bTrf').setAttribute('aria-pressed',ui.panel==='trf');
@@ -1781,8 +1841,8 @@ function drawEnv(){ const env=ui.env; if(!env) return; const P=C(), q=env.q, mpo
 const ENV_NM={N:'Axial',V:'Shear',M:'Bending'};
 function envQuery(hm){ const r=RES.rm.get(hm.m.id); if(!r||!ui.env) return; let x=hm.t*r.L;
   if(M.step>0){ const st=stepXs(r.L,M.step); x=st.reduce((b,v)=>Math.abs(v-x)<Math.abs(b-x)?v:b,st[0]); }   /* as in Ftool, with a step the query snaps to the step stations */
-  const e=envAt(ui.env.E,r,x,ui.env.q,item('train',ui.env.tr)), cat=QN[ui.env.q][1]; ui.pq={mid:r.m.id,x,env:e};
-  ui.msg=`${ENV_NM[ui.env.q]} load-train envelopes at local pos.: x = ${fqu('len',x)}  L = ${fqu('len',r.L)}  -  Max. Val.: ${fqu(cat,e.max)} - Min. Val.: ${fqu(cat,e.min)}`; }
+  const e=ui.env.cmb?cmbEnvAt(r,x,ui.env.q):envAt(ui.env.E,r,x,ui.env.q,item('train',ui.env.tr)), cat=QN[ui.env.q][1]; ui.pq={mid:r.m.id,x,env:e};
+  ui.msg=`${ENV_NM[ui.env.q]} ${ui.env.cmb?'combination':'load-train'} envelopes at local pos.: x = ${fqu('len',x)}  L = ${fqu('len',r.L)}  -  Max. Val.: ${fqu(cat,e.max)} - Min. Val.: ${fqu(cat,e.min)}`; }
 function drawEnvQuery(){ const pq=ui.pq, r=pq&&pq.env&&RES.rm.get(pq.mid); if(!r) return; const P=C(), q=ui.env.q, a=nodeById(r.m.i), bx=a.x+r.c*pq.x, by=a.y+r.s*pq.x, b=toS(bx,by), cat=QN[q][1];
   const side=q==='M'?r.low.map(v=>v*(M.opt.mPos==='tension'?1:-1)):r.up, ang=M.disp.transv?readAng(r.s,r.c)+Math.PI/2:readAng(r.c,-r.s);
   for(const v of [pq.env.max,pq.env.min]){ const w=offWorld(v), o=toS(bx+side[0]*w,by+side[1]*w); ctx.strokeStyle=P.sel; ctx.lineWidth=1; line(...b,...o);
@@ -1968,7 +2028,7 @@ function infoText(i){ const o=[], P2=(s='')=>o.push(s);
       const ld=item('nodal',n.load); P2(); if(ld){ P2(` Nodal Forces: ${ld.name}`); P2(`  Fx = ${fqu('force',ld.fx)}`); P2(`  Fy = ${fqu('force',ld.fy)}`); P2(`  Mz = ${fqu('moment',ld.mz)}`); } else { P2(' Nodal Forces:'); P2('  None.'); } } }
   if(i.t==='m'){ const m=memById(i.id); if(!m) return ''; const a=nodeById(m.i), b=nodeById(m.j), L=Math.hypot(b.x-a.x,b.y-a.y);
     if(ui.res&&RES&&RES.ok){ const r=RES.rm.get(m.id); if(!r) return '';
-      if(ui.res==='diag'&&ui.q==='D'){ P2('Member'); P2(' Deformed'); P2(' Configuration'); P2(); P2(' Load Case:'); P2('  Load Case 01'); P2();
+      if(ui.res==='diag'&&ui.q==='D'){ P2('Member'); P2(' Deformed'); P2(' Configuration'); P2(); P2(ui.lcView&&ui.lcView.t==='k'?' Load Combination:':' Load Case:'); P2(`  ${lcViewName()}`); P2();
         for(const [lab,x] of [['Init:',0],['End:',r.L]]){ const d=r.defl(x); P2(` ${lab}`); P2(`  Dx = ${fmtNum(toD('disp',d[0]),'e',3)} ${U('disp')}`); P2(`  Dy = ${fmtNum(toD('disp',d[1]),'e',3)} ${U('disp')}`); P2(`  Rz = ${fmtNum(toD('rot',r.rotAt(x)),'e',3)} ${U('rot')}`); } }
       else if(ui.res==='diag'&&ui.q!=='S'){ const nm=QN[ui.q][0], cat=QN[ui.q][1]; P2('Member'); P2(` ${nm}`); P2(' Diagram Results'); P2(); P2(' Load Case:'); P2('  Load Case 01'); P2();
         P2(' Init:'); P2(`  ${fqu(cat,r.val(ui.q,0))}`); P2(' End:'); P2(`  ${fqu(cat,r.val(ui.q,r.L))}`);
@@ -2316,7 +2376,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
     ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>l==='DXF...'?[l,'vexp:dxf']:l==='SVG...'?[l,'vexp:svg']:[l,null,'',true])]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
-  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],['Shear Center...','tool:sc'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Unit-Load Method and Strain Energy...','tool:ulm'],['Force Method...','tool:fm'],['Torsion...','tool:tors'],['Pressure Vessels...','tool:pv'],['Curved Beams...','tool:cb'],['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
+  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],['Shear Center...','tool:sc'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Unit-Load Method and Strain Energy...','tool:ulm'],['Force Method...','tool:fm'],'-',['Torsion...','tool:tors'],['Pressure Vessels...','tool:pv'],['Curved Beams...','tool:cb'],'-',['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
   if(name==='options') return [['Analysis',null,'',false,'',[['Linear Elastic','noop','',true,'chk']]],'-',
     ['Support and Hinge Display Size',null,'',false,'',sizes('suphinge',o.sup)],['Load Display Size',null,'',false,'',sizes('load',o.load)],['Text Display Size',null,'',false,'',sizes('text',o.text)],'-',
     ['Add static load results to load-train envelope','opt:envStatic','',false,o.envStatic?'chk':''],'-',['Save analysis result neutral file',null,'',true],'-',
@@ -3311,7 +3371,7 @@ function toolTorsion(){ const tu=U('moment'), lu=U('len'), su=U('sec'), gu=U('E'
 
 
 /* ================= Dialogs & files ================= */
-function dlg(title,body,onMount){ $('.dlg').classList.remove('wide'); $('#dlgT').textContent=title; $('#dlgB').innerHTML=body; $('#ov').hidden=false; if(onMount) onMount($('#dlgB')); const f=$('#dlgB').querySelector('input,select,textarea,button'); if(f) f.focus(); }
+function dlg(title,body,onMount){ $('.dlg').classList.remove('wide'); $('#dlgT').textContent=title; { const o=$('#dlgB'), n=o.cloneNode(false); o.replaceWith(n); }   /* a fresh element: listeners of the previous dialog go away */ $('#dlgB').innerHTML=body; $('#ov').hidden=false; if(onMount) onMount($('#dlgB')); const f=$('#dlgB').querySelector('input,select,textarea,button'); if(f) f.focus(); }
 function closeDlg(){ $('#ov').hidden=true; }
 $('#ov').addEventListener('click',e=>{ if(e.target===$('#ov')||e.target.closest('[data-close]')) closeDlg(); });
 // Credits, laid out like Ftool's: name, version, credits, link, date, disclaimer; Close and a language button.
