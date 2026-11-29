@@ -648,6 +648,54 @@ function toolOblique(){ const su=U('sec'), mu=U('moment'), secs=L_('sec').filter
       TL.txt(m,"Mohr's circle of inertia (I right, Iyz up)",w2/2,9,'#555'); };
     el.addEventListener('input',run); el.addEventListener('change',run); run(); }); }
 
+/* ---- Energy methods: the unit-load method (principle of virtual forces) for one displacement of a node, and the strain energy.
+   Virtual system: a unit force (or couple) at the node in the chosen direction, alone on the same structure (n̄, v̄, m̄, R̄). Then
+   1·Δ = Σ∫(N·n̄/EA + M·m̄/EI + V·v̄/GAs)dx + Σ∫(n̄·α·ΔT_cg + m̄·κ_T)dx + Σ F·F̄/k (springs) − Σ R̄·Δ_s (prescribed support movements),
+   the shear term only for members with shear deformation (GAs = 12EI/(φL²)). Integrals by 5-point Gauss (exact: the integrands are
+   polynomials of degree ≤ 6). Castigliano: Δ = ∂U/∂P, and ∂M/∂P = m̄ etc., so it is the same sum. Strain energy U = Σ∫(N²/2EA + M²/2EI +
+   V²/2GAs)dx + Σ F²/2k equals the external work W = ½ΣP·Δ when there are no thermal loads or support movements (Clapeyron). ---- */
+const GAUSS5=[[-0.9061798459386640,0.2369268850561891],[-0.5384693101056831,0.4786286704993665],[0,0.5688888888888889],[0.5384693101056831,0.4786286704993665],[0.9061798459386640,0.2369268850561891]];
+const gInt=(L,f)=>GAUSS5.reduce((s,[t,w])=>s+w*f(L*(t+1)/2),0)*L/2;
+function supAxesD(S,i){ const k=Math.floor(i/3), d=i%3, rt=S.rot.find(o=>o[0]===k); if(d===2||!rt) return S.D[i]; const [,c,s]=rt, a=S.D[3*k], b=S.D[3*k+1]; return d===0?c*a+s*b:-s*a+c*b; }
+function memThermal(r){ const lt=item('therm',r.m.ld.t); if(!lt||!(r.P.d>0)) return {Tcg:0,kap:0}; const tt=lt.tt||0, tb=lt.tb||0; return {Tcg:tb+(tt-tb)*(r.P.yb/r.P.d),kap:M.opt.truss?0:-(r.mat.alpha||0)*(tt-tb)/r.P.d}; }
+function unitLoadModel(nodeId,dir){ const c=JSON.parse(JSON.stringify(M)); c.nodes.forEach(n=>{ n.load=null; if(n.sup) n.sup.pr=false; }); c.members.forEach(m=>{ m.ld={u:null,l:null,t:null,e:null}; });
+  c.lists.nodal.push({id:'ul_1',name:'1',fx:dir===0?1:0,fy:dir===1?1:0,mz:dir===2?1:0}); c.nodes.find(n=>n.id===nodeId).load='ul_1'; return c; }
+function unitLoadCalc(S,nodeId,dir){ const Su=analyze(unitLoadModel(nodeId,dir)); if(!Su.ok) return {err:Su.error};
+  const rows=S.recs.map(r=>{ const u=Su.rm.get(r.m.id), L=r.L, EI=r.EI, EA=r.EA, GAs=r.phi>1e-12?12*EI/(r.phi*L*L):null, th=memThermal(r), al=r.mat.alpha||0;
+    const aN=gInt(L,x=>r.N(x)*u.N(x))/EA, aM=gInt(L,x=>r.Mf(x)*u.Mf(x))/EI, aV=GAs?gInt(L,x=>r.V(x)*u.V(x))/GAs:0, aT=th.Tcg?gInt(L,x=>u.N(x))*al*th.Tcg:0, aK=th.kap?gInt(L,x=>u.Mf(x))*th.kap:0;
+    const UN=gInt(L,x=>r.N(x)**2)/(2*EA), UM=gInt(L,x=>r.Mf(x)**2)/(2*EI), UV=GAs?gInt(L,x=>r.V(x)**2)/(2*GAs):0;
+    return {r,aN,aM,aV,aT:aT+aK,UN,UM,UV,GAs}; });
+  const spr=S.spr.filter(([i,k])=>k>0).map(([i,k])=>{ const d=supAxesD(S,i), du=supAxesD(Su,i); return {i,k,F:k*d,Fu:k*du,term:k*d*du,U:k*d*d/2}; });
+  const pr=[]; for(let i=0;i<S.nd;i++) if(S.fixed[i]===1&&S.pres[i]) pr.push({i,D:S.pres[i],Ru:Su.R[i],term:-Su.R[i]*S.pres[i]});
+  const k=S.idx.get(nodeId), delta=rows.reduce((s,o)=>s+o.aN+o.aM+o.aV+o.aT,0)+spr.reduce((s,o)=>s+o.term,0)+pr.reduce((s,o)=>s+o.term,0);
+  /* external work of the real loads */
+  let W=0; for(const n of M.nodes){ const ld=item('nodal',n.load), kk=S.idx.get(n.id); if(!ld||kk==null||!S.used[kk]) continue; W+=.5*((ld.fx||0)*S.D[3*kk]+(ld.fy||0)*S.D[3*kk+1]+(S.fixed[3*kk+2]===2?0:(ld.mz||0)*S.D[3*kk+2])); }
+  for(const r of S.recs){ if(!M.opt.truss){ W+=.5*gInt(r.L,x=>{ const g=r.defl(x), ul=r.c*g[0]+r.s*g[1], vl=-r.s*g[0]+r.c*g[1], t=x/r.L; return (r.pi+(r.pj-r.pi)*t)*ul+(r.wi+(r.wj-r.wi)*t)*vl; });
+      const le=item('endm',r.m.ld.e); if(le) W+=.5*((le.ma||0)*r.rotAt(0)+(le.mb||0)*r.rotAt(r.L)); } }
+  const U=rows.reduce((s,o)=>s+o.UN+o.UM+o.UV,0)+spr.reduce((s,o)=>s+o.U,0);
+  return {rows,spr,pr,delta,analysis:S.D[3*k+dir],U,W,Su,thermal:rows.some(o=>memThermal(o.r).Tcg||memThermal(o.r).kap),settle:pr.length>0}; }
+function toolUnitLoad(){ const S=ensureRes(); if(!S){ msgBox('Unit-Load Method\n\nThe model must be analyzed first (it is unstable or incomplete).'); return; }
+  const used=M.nodes.filter(n=>S.used[S.idx.get(n.id)]), sel=ui.sel&&ui.sel.t==='n'&&ui.sel.ids.size?[...ui.sel.ids][0]:null, pre=sel??(used.find(n=>!n.sup)||used[0]).id;
+  const body=`<div><label class="ck" style="display:inline-flex">Node <select id="ulN">${used.map(n=>`<option value="${n.id}"${n.id===pre?' selected':''}>${n.id} (${fq('len',n.x)}, ${fq('len',n.y)})</option>`).join('')}</select></label>
+    <label class="ck" style="display:inline-flex;margin-left:12px">Displacement <select id="ulD"><option value="1">Dy (vertical)</option><option value="0">Dx (horizontal)</option><option value="2">Rz (rotation)</option></select></label></div><div id="ulOut"></div>`;
+  toolDlg('Unit-Load Method and Strain Energy',body,el=>{ const run=()=>{ const nid=+el.querySelector('#ulN').value, dir=+el.querySelector('#ulD').value, R=unitLoadCalc(S,nid,dir), out=el.querySelector('#ulOut');
+      if(R.err){ out.innerHTML=`<p class="tnote">The virtual system cannot be analyzed: ${esc(R.err)}</p>`; return; }
+      const e4=v=>fmtNum(v,'e',4), unit=dir===2?'kN·m':'kN', dq=v=>dir===2?`${fmtNum(toD('rot',v),'e',4)} ${U('rot')}`:fqu('disp',v), rq=v=>dir===2?'rad':'m';
+      const ref=Math.max(...R.rows.map(o=>Math.max(Math.abs(o.aN),Math.abs(o.aM),Math.abs(o.aV),Math.abs(o.aT))),Math.abs(R.delta),1e-300), z=v=>Math.abs(v)<1e-9*ref?0:v, hasV=R.rows.some(o=>o.GAs), hasT=R.rows.some(o=>o.aT);
+      const ok=Math.abs(R.delta-R.analysis)<=1e-6*Math.max(Math.abs(R.analysis),ref);
+      out.innerHTML=`<p style="margin:4px 0">Virtual system: a unit ${dir===2?'couple (1 kN·m, counterclockwise)':`force (1 kN, ${dir?'upward':'to the right'})`} at node ${nid}, alone on the same structure; n̄, m̄${hasV?', v̄':''} are its internal forces.</p>
+        <div class="feq"><div>1·Δ = Σ∫N·n̄/EA dx + Σ∫M·m̄/EI dx${hasV?' + Σ∫V·v̄/GA<sub>s</sub> dx':''}${hasT?' + Σ∫(n̄·α·ΔT<sub>cg</sub> + m̄·κ<sub>T</sub>)dx':''}${R.spr.length?' + Σ F·F̄/k':''}${R.pr.length?' − Σ R̄·Δ<sub>s</sub>':''}</div></div>
+        <table class="mt fbt"><tr><th>Member</th><th>∫N·n̄/EA</th><th>∫M·m̄/EI</th>${hasV?'<th>∫V·v̄/GAs</th>':''}${hasT?'<th>thermal</th>':''}<th>sum (${rq()})</th></tr>
+        ${R.rows.map(o=>`<tr><td>${o.r.m.id}</td><td>${e4(z(o.aN))}</td><td>${e4(z(o.aM))}</td>${hasV?`<td>${e4(z(o.aV))}</td>`:''}${hasT?`<td>${e4(z(o.aT))}</td>`:''}<td>${e4(z(o.aN+o.aM+o.aV+o.aT))}</td></tr>`).join('')}
+        ${R.spr.map(o=>`<tr><td>spring, node ${S.nodes[Math.floor(o.i/3)].id} ${'xyz'[o.i%3]}</td><td colspan="${2+(hasV?1:0)+(hasT?1:0)}">F·F̄/k = ${e4(o.F)}·${e4(o.Fu)}/${e4(o.k)}</td><td>${e4(z(o.term))}</td></tr>`).join('')}
+        ${R.pr.map(o=>`<tr><td>support movement, node ${S.nodes[Math.floor(o.i/3)].id} ${'xyz'[o.i%3]}</td><td colspan="${2+(hasV?1:0)+(hasT?1:0)}">−R̄·Δs = −(${e4(o.Ru)})·(${e4(o.D)})</td><td>${e4(z(o.term))}</td></tr>`).join('')}</table>
+        <p style="margin:4px 0">Δ = <b>${dq(R.delta)}</b>; from the stiffness solution: ${dq(R.analysis)} ${ok?'✓':''}</p>
+        <p class="tnote">Integrals in kN and m (EI in kN·m², EA in kN), x along each member; N and M of the real loads, n̄ and m̄ of the unit ${dir===2?'couple':'load'}, all in the member's local axes. Castigliano's theorem gives the same sum: Δ = ∂U/∂P with ∂N/∂P = n̄ and ∂M/∂P = m̄.</p>
+        <h5 class="fbh">Strain energy of the real loads</h5>
+        <table class="mt fbt"><tr><th>Member</th><th>∫N²/2EA</th><th>∫M²/2EI</th>${hasV?'<th>∫V²/2GAs</th>':''}<th>U (kN·m)</th></tr>${R.rows.map(o=>{ const zu=v=>v<=1e-12*R.U?0:v; return `<tr><td>${o.r.m.id}</td><td>${e4(zu(o.UN))}</td><td>${e4(zu(o.UM))}</td>${hasV?`<td>${e4(zu(o.UV))}</td>`:''}<td>${e4(zu(o.UN+o.UM+o.UV))}</td></tr>`; }).join('')}${R.spr.length?`<tr><td>springs</td><td colspan="${2+(hasV?1:0)}">ΣF²/2k</td><td>${e4(R.spr.reduce((s,o)=>s+o.U,0))}</td></tr>`:''}</table>
+        <p style="margin:4px 0">U = <b>${e4(R.U)} kN·m</b>; external work W = ½·ΣP·Δ (nodal loads, distributed loads ½∫q·v dx, end moments) = <b>${e4(R.W)} kN·m</b>${R.thermal||R.settle?` (U ≠ W here: ${[R.thermal?'thermal loads':'',R.settle?'support movements':''].filter(Boolean).join(' and ')} do work that is not in W)`:Math.abs(R.U-R.W)<=1e-6*Math.max(R.U,1e-300)?' ✓ U = W (Clapeyron)':''}.</p>`; };
+    el.querySelector('#ulN').onchange=run; el.querySelector('#ulD').onchange=run; run(); }); }
+
 /* ---- Torsion: circular shafts in segments (solid or hollow), τmax = T·c/J, φ = T·L/(G·J), J = π(d⁴ − di⁴)/32; and thin-walled closed
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */
 function toolTorsion(){ const tu=U('moment'), lu=U('len'), su=U('sec'), gu=U('E');

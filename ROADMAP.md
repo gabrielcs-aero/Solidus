@@ -104,7 +104,7 @@ Useful topics that are not in these two syllabi, for later:
 - [x] Buckling: Euler critical load per member, P_cr = π²EI/(KL)², slenderness (Tools > Euler Buckling; K guessed from the end conditions, editable)
 - [x] Linear buckling of the whole frame (Tools > Frame Buckling: critical load factors, mode shapes, effective lengths)
 - [x] Unsymmetrical (oblique) bending: principal axes, Mohr's circle for inertia and the inclined neutral line (Tools > Unsymmetrical Bending)
-- [ ] Energy methods: strain energy, Castigliano's theorem and the unit-load method
+- [x] Energy methods: strain energy, Castigliano's theorem and the unit-load method (Tools > Unit-Load Method and Strain Energy)
 - [ ] Force method for indeterminate structures, compared with the stiffness solution
 - [ ] Strain gauges and rosettes
 - [ ] Shear center of open thin-walled sections
