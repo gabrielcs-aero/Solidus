@@ -135,13 +135,33 @@ function toolTensor(){ const su=U('stress');
 
 /* ---- Failure criteria: von Mises, Tresca, Mohr-Coulomb and maximum normal stress for given principal stresses, the plane-stress
    envelopes in the σ1-σ2 plane, and a check of the analyzed model (largest von Mises stress σv = √(σ² + 3τ²) in each member). ---- */
-function toolFailure(){ const su=U('stress');
-  const body=`<div class="tcols"><div class="tin"><div class="tg3">${TL.inp('s1','σ1',fmtNum(toD('stress',150e3),'f',2),su,64)}${TL.inp('s2','σ2',fmtNum(toD('stress',-60e3),'f',2),su,64)}${TL.inp('s3','σ3','0',su,64)}</div>
+/* Strength presets from the literature (kN/m²): σY yield (ductile), σt, σc tensile and compressive strengths (brittle; for steel and
+   aluminium σt = σc = σY, so Mohr-Coulomb reduces to Tresca). Sources: Hibbeler, Mechanics of Materials (appendix of average properties);
+   ABNT NBR 8800 (MR250 = A36: fy 250 MPa, fu 400 MPa); NBR 6118 (concrete: fct,m = 0.3·fck^(2/3), compression fck). */
+const FAIL_PRESETS=[
+  {k:'a36',type:'steel',name:'Structural steel ASTM A36 / MR250',sy:250e3,st:250e3,sc:250e3,su:400e3,src:'NBR 8800, Hibbeler: fy = 250 MPa, fu = 400 MPa'},
+  {k:'a572',type:'steel',name:'Steel ASTM A572 Gr. 50',sy:345e3,st:345e3,sc:345e3,su:450e3,src:'ASTM A572: fy = 345 MPa, fu = 450 MPa'},
+  {k:'al6061',type:'aluminium',name:'Aluminium 6061-T6',sy:255e3,st:255e3,sc:255e3,su:290e3,src:'Hibbeler: σY = 255 MPa, σu = 290 MPa'},
+  {k:'al2014',type:'aluminium',name:'Aluminium 2014-T6',sy:414e3,st:414e3,sc:414e3,su:469e3,src:'Hibbeler: σY = 414 MPa, σu = 469 MPa'},
+  {k:'c25',type:'concrete',name:'Concrete C25',sy:25e3,st:0.3*25**(2/3)*1e3,sc:25e3,src:'NBR 6118: fck = 25 MPa, fct,m = 0.3·fck^(2/3) = 2.56 MPa (brittle: use Mohr-Coulomb)'},
+  {k:'c30',type:'concrete',name:'Concrete C30',sy:30e3,st:0.3*30**(2/3)*1e3,sc:30e3,src:'NBR 6118: fck = 30 MPa, fct,m = 2.90 MPa (brittle: use Mohr-Coulomb)'},
+  {k:'ci20',type:null,name:'Gray cast iron ASTM 20',sy:179e3,st:179e3,sc:669e3,src:'Hibbeler: σu = 179 MPa in tension, 669 MPa in compression (brittle)'}];
+/* strength of a model material: values edited for it in Failure Criteria (mat.fail), else the first preset of its type */
+function matStrength(mat){ if(!mat) return null; if(mat.fail) return {...mat.fail,src:'values set for this material'}; const p=FAIL_PRESETS.find(x=>x.type===mat.type); return p?{sy:p.sy,st:p.st,sc:p.sc,src:`${p.name} (literature preset for ${MAT_TYPES[mat.type]?.[0]||mat.type}): ${p.src}`}:null; }
+function toolFailure(){ const su=U('stress'), mats=L_('mat');
+  const pre=mats.find(m=>matStrength(m)), selOpts=`<option value="">Typed values</option>${mats.length?`<optgroup label="Model materials">${mats.map(m=>`<option value="m:${m.id}"${pre===m?' selected':''}>${esc(m.name)} (${MAT_TYPES[m.type]?.[0]||m.type})</option>`).join('')}</optgroup>`:''}<optgroup label="Literature">${FAIL_PRESETS.map(p=>`<option value="p:${p.k}">${p.name}</option>`).join('')}</optgroup>`;
+  const body=`<div class="tcols"><div class="tin"><label class="ck">Material <select id="fMat">${selOpts}</select></label><p class="tnote" id="fMatN" style="margin:2px 0 4px"></p><div class="tg3">${TL.inp('s1','σ1',fmtNum(toD('stress',150e3),'f',2),su,64)}${TL.inp('s2','σ2',fmtNum(toD('stress',-60e3),'f',2),su,64)}${TL.inp('s3','σ3','0',su,64)}</div>
     <div class="tg3">${TL.inp('sy','σY (yield)',fmtNum(toD('stress',250e3),'f',1),su,64)}${TL.inp('st','σt (brittle)',fmtNum(toD('stress',150e3),'f',1),su,64)}${TL.inp('sc','σc (brittle)',fmtNum(toD('stress',600e3),'f',1),su,64)}</div>
     <p class="tnote">Principal stresses in any order (they are sorted). Ductile materials: von Mises and Tresca with the yield stress σY. Brittle materials: Mohr-Coulomb and maximum normal stress with the tensile and compressive strengths σt, σc (magnitudes).</p><div id="fOut" class="tout"></div></div>
     <div><canvas id="fCv" style="width:360px;height:330px;display:block"></canvas><p class="tnote" style="text-align:center">Plane stress (σ3 = 0): von Mises ellipse (blue), Tresca hexagon (green), Mohr-Coulomb (orange).</p><canvas id="mcCv" style="width:360px;height:200px;display:block"></canvas><p class="tnote" style="text-align:center">Mohr-Coulomb on Mohr's plane: the envelope touches the uniaxial tension and compression circles (dashed); the stress circle σ3…σ1 must stay inside.</p></div></div>
     <h5 class="fbh">Check of the model (largest von Mises stress in each member)</h5><div id="fMod"></div>`;
-  toolDlg('Failure Criteria',body,el=>{ const run=()=>{ const g=k=>fromD('stress',TL.read(el,k)), ps=[g('s1'),g('s2'),g('s3')].sort((a,b)=>b-a), [s1,s2,s3]=ps, sY=Math.abs(g('sy')), st=Math.abs(g('st')), sc=Math.abs(g('sc')), F=TL.sig;
+  toolDlg('Failure Criteria',body,el=>{ const selM=()=>{ const v=el.querySelector('#fMat').value; return v.startsWith('m:')?mats.find(m=>String(m.id)===v.slice(2)):null; };
+    const fill=(write=true)=>{ const v=el.querySelector('#fMat').value, m=selM(), p=v.startsWith('p:')?FAIL_PRESETS.find(x=>x.k===v.slice(2)):null, s=m?matStrength(m):p, note=el.querySelector('#fMatN');
+      if(s&&write) for(const k of ['sy','st','sc']) el.querySelector(`[data-k="${k}"]`).value=fmtNum(toD('stress',s[k]),'f',2);
+      note.innerHTML=m?`${esc(m.name)}: E = ${fqu('E',m.E)}, ν = ${fmtNum(m.nu??0,'f',2)}, α = ${fmtNum(m.alpha??0,'e',2)} /°C (Material Parameters)${s?`; strengths: ${esc(s.src)}`:'; no strength preset for a generic material: type σY, σt, σc (they are kept for this material)'}.`:p?`${esc(p.name)}: ${esc(p.src)}.`:''; };
+    el.querySelector('#fMat').addEventListener('change',()=>{ fill(); run(); });
+    el.addEventListener('input',e=>{ const m=selM(); if(m&&['sy','st','sc'].includes(e.target.dataset.k)){ m.fail={sy:Math.abs(fromD('stress',TL.read(el,'sy'))),st:Math.abs(fromD('stress',TL.read(el,'st'))),sc:Math.abs(fromD('stress',TL.read(el,'sc')))}; save(); fill(false); } });
+    const run=()=>{ const g=k=>fromD('stress',TL.read(el,k)), ps=[g('s1'),g('s2'),g('s3')].sort((a,b)=>b-a), [s1,s2,s3]=ps, sY=Math.abs(g('sy')), st=Math.abs(g('st')), sc=Math.abs(g('sc')), F=TL.sig;
       const vm=Math.sqrt(((s1-s2)**2+(s2-s3)**2+(s3-s1)**2)/2), tr=s1-s3, nv=sY/vm, nt=sY/tr;
       const mc=s1>=0&&s3<=0?s1/st-s3/sc:s1>=0?s1/st:-s3/sc, nmc=1/mc, mn=Math.max(s1/st,-s3/sc), ok=n=>n>=1?'safe':'fails', fn=n=>isFinite(n)?fmtNum(n,'f',3):'∞';
       el.querySelector('#fOut').innerHTML=`<div class="feq"><div>σ1 = ${F(s1)}, σ2 = ${F(s2)}, σ3 = ${F(s3)}</div></div>
@@ -168,11 +188,11 @@ function toolFailure(){ const su=U('stress');
       const rows=[]; for(const r of S.recs){ let best={v:0,x:0,y:0}; const n=Math.max(8,Math.min(64,Math.ceil(r.L/.05)));
         for(let i=0;i<=n;i++){ const x=r.L*i/n, s=sectionStress(r,x); const pts=s.taus||[{yf:s.cUp,tau:0},{yf:-s.cLow,tau:0},{yf:0,tau:s.As>0?r.V(x)/s.As:0}];
           for(const p of pts){ const sg=s.sig(p.yf), v=Math.sqrt(sg*sg+3*p.tau*p.tau); if(v>best.v) best={v,x,y:p.yf,s:sg,t:p.tau}; } }
-        rows.push({r,...best}); }
+        const ms=matStrength(r.mat); rows.push({r,...best,sYm:ms?ms.sy:sY,own:!!ms}); }
       rows.sort((a,b)=>b.v-a.v);
-      mo.innerHTML=`<table class="mt fbt"><tr><th>Member</th><th>σv max (${su})</th><th>at x</th><th>fiber y</th><th>σ, τ there</th><th>σv/σY</th></tr>${rows.map(o=>`<tr><td>${o.r.m.id}</td><td>${fq('stress',o.v)}</td><td>${fqu('len',o.x)}</td><td>${fqu('sec',o.y)}</td><td>${fq('stress',o.s||0)}, ${fq('stress',o.t||0)}</td><td class="${o.v>sY?'tT':''}">${fmtNum(o.v/sY,'f',3)}</td></tr>`).join('')}</table>
-        <p class="tnote">σ = N/A − M·y/I and τ = V·Q/(I·b) at each fiber of each section (every ${'≈'}5 cm along the member); σv = √(σ² + 3τ²) is the von Mises stress of that plane-stress state. Ratio above 1 (red): yields.</p>`; };
-    el.addEventListener('input',run); run(); }); }
+      mo.innerHTML=`<table class="mt fbt"><tr><th>Member</th><th>σv max (${su})</th><th>at x</th><th>fiber y</th><th>σ, τ there</th><th>material, σY</th><th>σv/σY</th></tr>${rows.map(o=>`<tr><td>${o.r.m.id}</td><td>${fq('stress',o.v)}</td><td>${fqu('len',o.x)}</td><td>${fqu('sec',o.y)}</td><td>${fq('stress',o.s||0)}, ${fq('stress',o.t||0)}</td><td>${esc(o.r.mat?.name||'')}, ${fq('stress',o.sYm)}${o.own?'':'*'}</td><td class="${o.v>o.sYm?'tT':''}">${fmtNum(o.v/o.sYm,'f',3)}</td></tr>`).join('')}</table>
+        <p class="tnote">σ = N/A − M·y/I and τ = V·Q/(I·b) at each fiber of each section (every ${'≈'}5 cm along the member); σv = √(σ² + 3τ²) is the von Mises stress of that plane-stress state. Ratio above 1 (red): yields. Each member uses the yield stress of its own material (the values set for it here, or the literature preset of its type); * the typed σY (generic material without values).</p>`; };
+    el.addEventListener('input',run); fill(); run(); }); }
 
 /* ---- Composite section (geometry of masses): parts with holes, centroid, Ix, Iy, Ixy by the parallel-axis theorem, principal axes ----
    Parts: rectangle b×h (x, y = lower-left corner), circle d (x, y = center), right triangle b×h (right angle at x, y, legs along +x and +y),
