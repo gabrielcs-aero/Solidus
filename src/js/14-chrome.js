@@ -5,7 +5,7 @@ function renderTop(){
   $$('[data-panel]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.panel===ui.panel));
   $$('[data-rmode]').forEach(b=>b.setAttribute('aria-pressed',ui.res===b.dataset.rmode));
   $$('[data-q]').forEach(b=>{ b.setAttribute('aria-pressed',!!ui.res&&ui.q===b.dataset.q); b.disabled=(ui.res==='il'||ui.res==='env')&&'DSF'.includes(b.dataset.q)||!!ui.lcView&&b.dataset.q==='F'; });
-  renderLcSel();
+  renderLcSel(); { const on=ui.res==='diag'&&ui.q==='D'; if(!on) ui.anim=false; $('#bAnim').disabled=!on; $('#bAnim').setAttribute('aria-pressed',!!ui.anim); }
   $('#bIlPick').hidden=ui.res!=='il'; $('#bIlPick').setAttribute('aria-pressed',ui.ilPick);
   { const ts=$('#trainSel'), opts=`<option value="">NONE</option>`+L_('train').map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join(''); if(ts.dataset.o!==opts){ ts.innerHTML=opts; ts.dataset.o=opts; } ts.value=M.cur.train||''; ts.disabled=!!ui.res&&ui.res!=='il'; $('#bTrain').setAttribute('aria-pressed',ui.panel==='train'); }
   $('#bKbd').setAttribute('aria-pressed',ui.kbd); $('#bTrf').setAttribute('aria-pressed',ui.panel==='trf');

@@ -20,7 +20,7 @@ Still to do:
 - [x] Ftool's dialogs: Units & Number Formatting, Sign Convention, keyboard input, Totals, Window limits, Credits
 - [x] Step modes, step lines and values, influence-line display as in Ftool
 - [x] Mouse-driven transformations (Ftool manual 2.7)
-- [ ] Animated deformed shape (not in Ftool 4.01; an improvement for later)
+- [x] Animated deformed shape (not in Ftool 4.01): play button next to the deformed-component box
 - [x] Reading Ftool `.ftl` files (lists, sections, materials, dimension lines, supports, member attributes)
 - [x] Reading springs, prescribed displacements, node hinges, units and display sizes from `.ftl`
 - [x] Writing `.ftl` files (Ftool opens them)

@@ -26,6 +26,7 @@ const IC={
  D:'<path d="M2 8h16" stroke="currentColor" stroke-width="1" opacity=".5"/><path d="M2 8c4 0 4 6 8 6s5-5 8-6" fill="none" stroke="currentColor" stroke-width="1.7"/>',
  S:'<path d="M2 17h16" stroke="currentColor" stroke-width="1"/><text x="3" y="15" font-size="15" font-style="italic" font-family="Times New Roman,serif" fill="currentColor">σ</text><path d="M12 4h5v12h-5z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M12 4l5 12" stroke="#D00000" stroke-width="1.2"/>',
  F:'<path d="M2 9h16" stroke="currentColor" stroke-width="2"/><path d="M10 2v4" stroke="currentColor" stroke-width="1.4"/><path d="M10 8l-2.3-3h4.6z" fill="currentColor"/><path d="M4 18v-5M16 18v-5" stroke="#800000" stroke-width="1.4"/><path d="M4 10.3l-2.3 3h4.6zM16 10.3l-2.3 3h4.6z" fill="#800000"/>',
+ anim:'<path d="M2 13c3 0 4-4 8-4s5 4 8 4" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".45"/><path d="M7 4.5v11l8.5-5.5z" fill="currentColor"/>',
  pick:'<path d="M3 15L15 3" stroke="currentColor" stroke-width="1.4"/><path d="M6 6l8 8" stroke="#D00000" stroke-width="2"/><path d="M4 17h12" stroke="currentColor" stroke-width="1"/>',
  stepDiv:'<path d="M2 10h16" stroke="#999" stroke-width="1.6"/><path d="M3 6.5v7M7.7 6.5v7M12.3 6.5v7M17 6.5v7" stroke="#00007A" stroke-width="1.6"/>',
  stepStart:'<path d="M2 10h16" stroke="#999" stroke-width="1.6"/><path d="M3 6.5v7M7 6.5v7M11 6.5v7M15 6.5v7M17 6.5v7" stroke="#00007A" stroke-width="1.6"/>',
@@ -62,7 +63,7 @@ const IC={
 };
 const svg=n=>`<svg viewBox="0 0 20 20" aria-hidden="true">${IC[n]}</svg>`;
 function paintIcons(){
-  const map={bNew:'new',bOpen:'open',bSave:'save',bPrint:'print',bClip:'copy',bUndo:'undo',bRedo:'redo',bKbd:'kbd',bDel:'del',bTrf:'trf',bRedraw:'redraw',bFit:'fit',bZin:'zin',bZout:'zout',bStepDiv:'stepDiv',bStepStart:'stepStart',bIlPick:'pick'};
+  const map={bNew:'new',bOpen:'open',bSave:'save',bPrint:'print',bClip:'copy',bUndo:'undo',bRedo:'redo',bKbd:'kbd',bDel:'del',bTrf:'trf',bRedraw:'redraw',bFit:'fit',bZin:'zin',bZout:'zout',bStepDiv:'stepDiv',bStepStart:'stepStart',bIlPick:'pick',bAnim:'anim'};
   for(const [id,n] of Object.entries(map)) $('#'+id).innerHTML=svg(n);
   $$('[data-panel]').forEach(b=>b.innerHTML=svg(b.dataset.panel));
   $$('[data-rmode]').forEach(b=>b.innerHTML=svg(b.dataset.rmode));

@@ -209,6 +209,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" data-q="M" title="Bending Moment"></button>
     <button class="ib" data-q="D" title="Deformed Configuration"></button>
     <select id="defComp" title="Deformed configuration component shown with values" aria-label="Deformed component" style="width:44px;height:22px;border:1px solid var(--chrome-line);background:#fff"><option value="none" title="No values">—</option><option value="Dx" title="Horizontal displacement values">DX</option><option value="Dy" title="Vertical displacement values">DY</option><option value="Du" title="Axial displacement values">DU</option><option value="Dv" title="Transversal displacement values">DV</option><option value="Rz" title="Rotation values">RZ</option></select>
+    <button class="ib" id="bAnim" title="Animate the deformed configuration (FOpenTool)"></button>
     <button class="ib" data-q="S" title="Section Stresses (normal and shear stresses in a cross-section)"></button>
     <button class="ib" data-q="F" title="Free-Body Diagram (external forces, reactions and equilibrium equations)"></button>
     <button class="ib" id="bIlPick" title="Select a section for the influence line" hidden></button>
@@ -288,6 +289,7 @@ const IC={
  D:'<path d="M2 8h16" stroke="currentColor" stroke-width="1" opacity=".5"/><path d="M2 8c4 0 4 6 8 6s5-5 8-6" fill="none" stroke="currentColor" stroke-width="1.7"/>',
  S:'<path d="M2 17h16" stroke="currentColor" stroke-width="1"/><text x="3" y="15" font-size="15" font-style="italic" font-family="Times New Roman,serif" fill="currentColor">σ</text><path d="M12 4h5v12h-5z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M12 4l5 12" stroke="#D00000" stroke-width="1.2"/>',
  F:'<path d="M2 9h16" stroke="currentColor" stroke-width="2"/><path d="M10 2v4" stroke="currentColor" stroke-width="1.4"/><path d="M10 8l-2.3-3h4.6z" fill="currentColor"/><path d="M4 18v-5M16 18v-5" stroke="#800000" stroke-width="1.4"/><path d="M4 10.3l-2.3 3h4.6zM16 10.3l-2.3 3h4.6z" fill="#800000"/>',
+ anim:'<path d="M2 13c3 0 4-4 8-4s5 4 8 4" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".45"/><path d="M7 4.5v11l8.5-5.5z" fill="currentColor"/>',
  pick:'<path d="M3 15L15 3" stroke="currentColor" stroke-width="1.4"/><path d="M6 6l8 8" stroke="#D00000" stroke-width="2"/><path d="M4 17h12" stroke="currentColor" stroke-width="1"/>',
  stepDiv:'<path d="M2 10h16" stroke="#999" stroke-width="1.6"/><path d="M3 6.5v7M7.7 6.5v7M12.3 6.5v7M17 6.5v7" stroke="#00007A" stroke-width="1.6"/>',
  stepStart:'<path d="M2 10h16" stroke="#999" stroke-width="1.6"/><path d="M3 6.5v7M7 6.5v7M11 6.5v7M15 6.5v7M17 6.5v7" stroke="#00007A" stroke-width="1.6"/>',
@@ -324,7 +326,7 @@ const IC={
 };
 const svg=n=>`<svg viewBox="0 0 20 20" aria-hidden="true">${IC[n]}</svg>`;
 function paintIcons(){
-  const map={bNew:'new',bOpen:'open',bSave:'save',bPrint:'print',bClip:'copy',bUndo:'undo',bRedo:'redo',bKbd:'kbd',bDel:'del',bTrf:'trf',bRedraw:'redraw',bFit:'fit',bZin:'zin',bZout:'zout',bStepDiv:'stepDiv',bStepStart:'stepStart',bIlPick:'pick'};
+  const map={bNew:'new',bOpen:'open',bSave:'save',bPrint:'print',bClip:'copy',bUndo:'undo',bRedo:'redo',bKbd:'kbd',bDel:'del',bTrf:'trf',bRedraw:'redraw',bFit:'fit',bZin:'zin',bZout:'zout',bStepDiv:'stepDiv',bStepStart:'stepStart',bIlPick:'pick',bAnim:'anim'};
   for(const [id,n] of Object.entries(map)) $('#'+id).innerHTML=svg(n);
   $$('[data-panel]').forEach(b=>b.innerHTML=svg(b.dataset.panel));
   $$('[data-rmode]').forEach(b=>b.innerHTML=svg(b.dataset.rmode));
@@ -1556,7 +1558,7 @@ function drawCutFBD(){ const f=ui.fbd, P=C(); if(!f) return;
 function defVal(r,x){ const d=r.defl(x), k=ui.defComp; if(k==='none') return null;
   const v=k==='Dx'?d[0]:k==='Dy'?d[1]:k==='Du'?d[0]*r.c+d[1]*r.s:k==='Dv'?-d[0]*r.s+d[1]*r.c:r.rotAt(x);
   return {v, txt:fmtNum(toD(k==='Rz'?'rot':'disp',v),'e',3)}; }
-function drawDeformed(){ const P=C(), f=curScale();
+function drawDeformed(){ const P=C(), f=curScale()*(ui.anim?ui.animK:1);
   ctx.strokeStyle=P.diag; ctx.lineWidth=1.4;
   for(const r of RES.recs){ const a=nodeById(r.m.i); ctx.beginPath(); for(let i=0;i<=30;i++){ const x=r.L*i/30, d=r.defl(x), [sx,sy]=toS(a.x+r.c*x+f*d[0],a.y+r.s*x+f*d[1]); i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy); } ctx.stroke(); }
   // As in Ftool: the chosen component is written in red at every node, centered under the displaced node ("DY = -1.356e+00").
@@ -1764,7 +1766,7 @@ function renderTop(){
   $$('[data-panel]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.panel===ui.panel));
   $$('[data-rmode]').forEach(b=>b.setAttribute('aria-pressed',ui.res===b.dataset.rmode));
   $$('[data-q]').forEach(b=>{ b.setAttribute('aria-pressed',!!ui.res&&ui.q===b.dataset.q); b.disabled=(ui.res==='il'||ui.res==='env')&&'DSF'.includes(b.dataset.q)||!!ui.lcView&&b.dataset.q==='F'; });
-  renderLcSel();
+  renderLcSel(); { const on=ui.res==='diag'&&ui.q==='D'; if(!on) ui.anim=false; $('#bAnim').disabled=!on; $('#bAnim').setAttribute('aria-pressed',!!ui.anim); }
   $('#bIlPick').hidden=ui.res!=='il'; $('#bIlPick').setAttribute('aria-pressed',ui.ilPick);
   { const ts=$('#trainSel'), opts=`<option value="">NONE</option>`+L_('train').map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join(''); if(ts.dataset.o!==opts){ ts.innerHTML=opts; ts.dataset.o=opts; } ts.value=M.cur.train||''; ts.disabled=!!ui.res&&ui.res!=='il'; $('#bTrain').setAttribute('aria-pressed',ui.panel==='train'); }
   $('#bKbd').setAttribute('aria-pressed',ui.kbd); $('#bTrf').setAttribute('aria-pressed',ui.panel==='trf');
@@ -2365,6 +2367,10 @@ window.addEventListener('keydown',e=>{ if(e.key===' '&&!/INPUT|SELECT|TEXTAREA|B
   else if(k==='+'||k==='=') zoomAt(W/2,H/2,1.25); else if(k==='-') zoomAt(W/2,H/2,.8); else if(k==='Delete'||k==='Backspace'){ e.preventDefault(); deleteSel(); }
 });
 
+/* Animated deformed shape (not in Ftool 4.01): the drawn displacements swing as sin(2πt/T), T = 1.6 s */
+$('#bAnim').onclick=()=>{ ui.anim=!ui.anim; ui.animK=1; renderTop(); if(!ui.anim){ draw(); return; } const t0=performance.now();
+  const step=now=>{ if(!ui.anim||ui.res!=='diag'||ui.q!=='D'){ ui.anim=false; ui.animK=1; renderTop(); draw(); return; } ui.animK=Math.sin(2*Math.PI*(now-t0)/1600); draw(); setTimeout(()=>step(performance.now()),33); };
+  step(t0); };
 /* ================= Menus ================= */
 let openMenu=null;
 // Menu tree mirrors Ftool 4.01: [label, action, shortcut, disabled, mark, children]

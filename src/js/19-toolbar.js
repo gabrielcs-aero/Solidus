@@ -43,3 +43,7 @@ window.addEventListener('keydown',e=>{ if(e.key===' '&&!/INPUT|SELECT|TEXTAREA|B
   else if(k==='+'||k==='=') zoomAt(W/2,H/2,1.25); else if(k==='-') zoomAt(W/2,H/2,.8); else if(k==='Delete'||k==='Backspace'){ e.preventDefault(); deleteSel(); }
 });
 
+/* Animated deformed shape (not in Ftool 4.01): the drawn displacements swing as sin(2πt/T), T = 1.6 s */
+$('#bAnim').onclick=()=>{ ui.anim=!ui.anim; ui.animK=1; renderTop(); if(!ui.anim){ draw(); return; } const t0=performance.now();
+  const step=now=>{ if(!ui.anim||ui.res!=='diag'||ui.q!=='D'){ ui.anim=false; ui.animK=1; renderTop(); draw(); return; } ui.animK=Math.sin(2*Math.PI*(now-t0)/1600); draw(); setTimeout(()=>step(performance.now()),33); };
+  step(t0); };

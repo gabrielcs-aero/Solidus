@@ -2,7 +2,7 @@
 function defVal(r,x){ const d=r.defl(x), k=ui.defComp; if(k==='none') return null;
   const v=k==='Dx'?d[0]:k==='Dy'?d[1]:k==='Du'?d[0]*r.c+d[1]*r.s:k==='Dv'?-d[0]*r.s+d[1]*r.c:r.rotAt(x);
   return {v, txt:fmtNum(toD(k==='Rz'?'rot':'disp',v),'e',3)}; }
-function drawDeformed(){ const P=C(), f=curScale();
+function drawDeformed(){ const P=C(), f=curScale()*(ui.anim?ui.animK:1);
   ctx.strokeStyle=P.diag; ctx.lineWidth=1.4;
   for(const r of RES.recs){ const a=nodeById(r.m.i); ctx.beginPath(); for(let i=0;i<=30;i++){ const x=r.L*i/30, d=r.defl(x), [sx,sy]=toS(a.x+r.c*x+f*d[0],a.y+r.s*x+f*d[1]); i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy); } ctx.stroke(); }
   // As in Ftool: the chosen component is written in red at every node, centered under the displaced node ("DY = -1.356e+00").
