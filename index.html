@@ -2316,7 +2316,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
     ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...'].map(l=>l==='DXF...'?[l,'vexp:dxf']:l==='SVG...'?[l,'vexp:svg']:[l,null,'',true])]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
-  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Torsion...','tool:tors'],['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
+  if(name==='tools') return [["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Failure Criteria...','tool:fail'],'-',['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],'-',['Axial Deformation...','tool:axial'],['Deflection by Double Integration...','tool:defl'],['Deflection by Singularity Functions...','tool:sing'],['Superposition...','tool:sup'],['Torsion...','tool:tors'],['Euler Buckling...','tool:buck'],['Frame Buckling...','tool:fbuck']];
   if(name==='options') return [['Analysis',null,'',false,'',[['Linear Elastic','noop','',true,'chk']]],'-',
     ['Support and Hinge Display Size',null,'',false,'',sizes('suphinge',o.sup)],['Load Display Size',null,'',false,'',sizes('load',o.load)],['Text Display Size',null,'',false,'',sizes('text',o.text)],'-',
     ['Add static load results to load-train envelope','opt:envStatic','',false,o.envStatic?'chk':''],'-',['Save analysis result neutral file',null,'',true],'-',
@@ -2342,7 +2342,7 @@ function menuClick(e){ const b=e.target.closest('[data-mact]'); if(!b||b.disable
   else if(a==='size'){ if(p==='suphinge'){ M.opt.sup=q; M.opt.hinge=q; } else M.opt[p]=q; save(); draw(); }
   else if(a==='import') fileImport(); else if(a==='print') printModel();
   else if(a==='struct'){ commit(()=>{ M.opt.truss=p==='truss'; }); ui.msg=M.opt.truss?'Truss analysis: every joint is pinned and members carry axial force only. Apply loads at the nodes.':'Frame analysis.'; renderTop(); }
-  else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,fail:toolFailure,comp:toolComposite,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,tors:toolTorsion,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
+  else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,fail:toolFailure,comp:toolComposite,obl:toolOblique,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,tors:toolTorsion,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
   else if(a==='units') dlgUnits(); else if(a==='sign') dlgSign(); else if(a==='about') dlgAbout(); else if(a==='totals') dlgTotals(); else if(a==='limits') dlgLimits();
   else if(a==='new') fileNew(); else if(a==='open') fileOpen(); else if(a==='save') fileSave(); else if(a==='clip') exportClip(); else if(a==='vexp') exportVector(p); else if(a==='lines') exportLines(p); }
 $('#menu').addEventListener('click',menuClick); $('#menu2').addEventListener('click',menuClick);
@@ -2932,6 +2932,70 @@ function toolFrameBuckling(){ const S=ensureRes(); if(!S){ msgBox('Frame Bucklin
       M.nodes.forEach(n=>{ if(n.sup){ g.fillStyle='#0000C0'; g.beginPath(); g.moveTo(X(n.x),Y(n.y)); g.lineTo(X(n.x)-6,Y(n.y)+10); g.lineTo(X(n.x)+6,Y(n.y)+10); g.closePath(); g.fill(); } });
       TL.txt(g,`Mode ${i+1}: λ = ${fmtNum(m.lam,'f',4)} (shape scaled; grey: undeformed)`,w/2,12,'#000'); };
     el.addEventListener('change',e=>{ if(e.target.name==='bkm') draw1(); }); draw1(); }); }
+
+/* ---- Unsymmetrical (oblique) bending of a cross-section. Axes at the centroid: y to the right, z up, x out of the section; My and Mz are moment
+   vectors by the right-hand rule (My > 0 stretches the fibers at +z, Mz > 0 compresses those at +y), N > 0 tension. With D = Iy·Iz − Iyz²:
+   σ(y,z) = N/A − (Mz·Iy + My·Iyz)·y/D + (My·Iz + Mz·Iyz)·z/D (Hibbeler, eq. 6-17 extended with N). Neutral line σ = 0, at
+   tan α = (Mz·Iy + My·Iyz)/(My·Iz + Mz·Iyz) from the y axis when N = 0. Second moments about an axis at angle θ from y:
+   I(θ) = (Iy+Iz)/2 + (Iy−Iz)/2·cos2θ − Iyz·sin2θ; principal at tan2θp = −2·Iyz/(Iy − Iz), I1,2 = (Iy+Iz)/2 ± √(((Iy−Iz)/2)² + Iyz²) (Mohr's circle).
+   A frame's in-plane moment M (lower fibers in tension) is My = −M about the horizontal axis. ---- */
+function polyInertia(polys){ let A=0,Sy=0,Sz=0,Iyy=0,Izz=0,Iyz=0;   /* in the polygon's own (h, v) coordinates: Iyy = ∫v², Izz = ∫h², Iyz = ∫h·v */
+  for(const p of polys){ let a=0,sh=0,sv=0,ivv=0,ihh=0,ihv=0; for(let k=0;k<p.length;k++){ const [x1,y1]=p[k],[x2,y2]=p[(k+1)%p.length], c=x1*y2-x2*y1;
+      a+=c; sh+=(x1+x2)*c; sv+=(y1+y2)*c; ivv+=(y1*y1+y1*y2+y2*y2)*c; ihh+=(x1*x1+x1*x2+x2*x2)*c; ihv+=(x1*y2+2*x1*y1+2*x2*y2+x2*y1)*c; }
+    const sg=a<0?-1:1; A+=sg*a/2; Sy+=sg*sh/6; Sz+=sg*sv/6; Iyy+=sg*ivv/12; Izz+=sg*ihh/12; Iyz+=sg*ihv/24; }
+  const yc=Sy/A, zc=Sz/A; return {A,yc,zc,Iy:Iyy-A*zc*zc,Iz:Izz-A*yc*yc,Iyz:Iyz-A*yc*zc}; }
+function toolOblique(){ const su=U('sec'), mu=U('moment'), secs=L_('sec').filter(s=>secGeom(s)||s.type==='circle'||s.type==='ring');
+  const cut=ui.res==='diag'&&ui.q==='S'&&ui.cut&&RES&&RES.ok?cutRec():null, cs=cut?sectionStress(cut,ui.cut.xi*cut.L):null, pre=cut&&secs.includes(cut.sec)?cut.sec.id:'poly';
+  const body=`<div class="tcols"><div class="tin">
+    <label class="ck">Section <select id="obS"><option value="poly"${pre==='poly'?' selected':''}>Polygon (typed below)</option>${secs.map(s=>`<option value="${s.id}"${s.id===pre?' selected':''}>${esc(s.name)} (${SEC_TYPES[s.type]?.label||s.type})</option>`).join('')}</select></label>
+    <div id="obP"><p class="tnote" style="margin:4px 0 2px">Vertices y z (${su}), one per line, in order around the outline. Default: unequal angle 150 × 100 × 10.</p><textarea id="obV" style="width:100%;height:84px;font:12px Consolas,monospace">0 0\n100 0\n100 10\n10 10\n10 150\n0 150</textarea></div>
+    <div class="tg3">${TL.inp('N','N',fmtNum(toD('force',cs?cs.N:0),'f',2),U('force'),66)}${TL.inp('My','My',fmtNum(toD('moment',cs?-cs.M:10),'f',3),mu,66)}${TL.inp('Mz','Mz',fmtNum(toD('moment',0),'f',3),mu,66)}</div>
+    ${cs?`<p class="tnote">N and My = −M taken from the Section Stresses cut (member ${cut.m.id}); add Mz for bending out of the frame's plane.</p>`:''}
+    <div id="obOut" class="tout"></div></div>
+    <div><canvas id="obCv" style="width:400px;height:330px;display:block"></canvas><canvas id="obMc" style="width:400px;height:220px;display:block"></canvas></div></div>`;
+  toolDlg('Unsymmetrical Bending',body,el=>{ const run=()=>{ const sid=el.querySelector('#obS').value; el.querySelector('#obP').hidden=sid!=='poly';
+      let polys=null, P, circ=null;
+      if(sid==='poly'){ const pts=el.querySelector('#obV').value.split(/\n/).map(l=>l.trim().split(/[\s;,]+/).map(pnum)).filter(a=>a.length>=2&&a[0]!=null&&a[1]!=null).map(([y,z])=>[fromD('sec',y),fromD('sec',z)]);
+        if(pts.length<3){ el.querySelector('#obOut').innerHTML='<p>Enter at least three vertices.</p>'; return; } polys=[pts]; }
+      else { const s=L_('sec').find(x=>String(x.id)===sid); if(!s) return; if(s.type==='circle'||s.type==='ring'){ const d=s.p.d, di=s.type==='ring'?d-2*s.p.t:0; circ={R:d/2,r:di/2}; }
+        else { const g=secGeom(s); polys=g; } }
+      if(circ){ const I=Math.PI*((2*circ.R)**4-(2*circ.r)**4)/64; P={A:Math.PI*(circ.R**2-circ.r**2),yc:0,zc:0,Iy:I,Iz:I,Iyz:0}; } else P=polyInertia(polys);
+      if(!(P.A>0)){ el.querySelector('#obOut').innerHTML='<p>The polygon has no area.</p>'; return; }
+      const N=TL.read(el,'N','force'), My=TL.read(el,'My','moment'), Mz=TL.read(el,'Mz','moment'), {A,Iy,Iz,Iyz}=P, D=Iy*Iz-Iyz*Iyz;
+      const cb=-(Mz*Iy+My*Iyz)/D, cc=(My*Iz+Mz*Iyz)/D, sig=(y,z)=>N/A+cb*y+cc*z;
+      const C=(Iy+Iz)/2, R=Math.hypot((Iy-Iz)/2,Iyz), I1=C+R, I2=C-R, thp=.5*Math.atan2(-2*Iyz,Iy-Iz), Ith=th=>C+(Iy-Iz)/2*Math.cos(2*th)-Iyz*Math.sin(2*th);
+      /* local vertices (centroid at 0) and extreme stresses */
+      const loc=polys?polys.map(p=>p.map(([y,z])=>[y-P.yc,z-P.zc])):null; let tmax={v:-Infinity}, cmin={v:Infinity};
+      if(loc) loc.flat().forEach(([y,z])=>{ const v=sig(y,z); if(v>tmax.v) tmax={v,y,z}; if(v<cmin.v) cmin={v,y,z}; });
+      else { const g=Math.hypot(cb,cc), uy=g?cb/g:1, uz=g?cc/g:0; tmax={v:N/A+circ.R*g,y:circ.R*uy,z:circ.R*uz}; cmin={v:N/A-circ.R*g,y:-circ.R*uy,z:-circ.R*uz}; }
+      const alpha=Math.atan2(Mz*Iy+My*Iyz,My*Iz+Mz*Iyz), fI=v=>fqu('inertia',v), e4=v=>fmtNum(v,'e',4), dg=v=>`${fmtNum(v*180/Math.PI,'f',2)}°`, ln=v=>fqu('sec',v);
+      el.querySelector('#obOut').innerHTML=`<div class="feq"><div>A = ${fqu('area',A)}; centroid y<sub>c</sub> = ${ln(P.yc)}, z<sub>c</sub> = ${ln(P.zc)}${polys?' (from the vertices)':''}</div>
+        <div>I<sub>y</sub> = ∫z²dA = ${fI(Iy)}, I<sub>z</sub> = ∫y²dA = ${fI(Iz)}, I<sub>yz</sub> = ∫y·z dA = ${fI(Iyz)}</div>
+        <div>tan 2θ<sub>p</sub> = −2I<sub>yz</sub>/(I<sub>y</sub> − I<sub>z</sub>) → θ<sub>p</sub> = <b>${dg(thp)}</b> from the y axis; I(θ<sub>p</sub>) = ${fI(Ith(thp))}</div>
+        <div>I<sub>1,2</sub> = (I<sub>y</sub>+I<sub>z</sub>)/2 ± √(((I<sub>y</sub>−I<sub>z</sub>)/2)² + I<sub>yz</sub>²) = ${fI(C)} ± ${fI(R)} → I<sub>1</sub> = <b>${fI(I1)}</b>, I<sub>2</sub> = <b>${fI(I2)}</b></div>
+        <div>D = I<sub>y</sub>·I<sub>z</sub> − I<sub>yz</sub>² = ${e4(D)} m⁸</div>
+        <div>σ(y,z) = N/A − (M<sub>z</sub>I<sub>y</sub> + M<sub>y</sub>I<sub>yz</sub>)·y/D + (M<sub>y</sub>I<sub>z</sub> + M<sub>z</sub>I<sub>yz</sub>)·z/D = ${e4(N/A)} ${cb<0?'−':'+'} ${e4(Math.abs(cb))}·y ${cc<0?'−':'+'} ${e4(Math.abs(cc))}·z (kN/m², y and z in m)</div>
+        <div>Neutral line: ${Math.abs(N)>0?`${e4(N/A)} + ${e4(cb)}·y + ${e4(cc)}·z = 0, `:''}tan α = (M<sub>z</sub>I<sub>y</sub> + M<sub>y</sub>I<sub>yz</sub>)/(M<sub>y</sub>I<sub>z</sub> + M<sub>z</sub>I<sub>yz</sub>) → α = <b>${dg(alpha)}</b> from the y axis${Math.abs(My)+Math.abs(Mz)>0&&Math.abs(Iyz)>1e-9*C&&Math.abs(Mz)<1e-12?' (inclined although the moment is about y alone: the axes are not principal)':''}</div>
+        <div>Largest tension: <b>${fqu('stress',tmax.v)}</b> at (${ln(tmax.y)}, ${ln(tmax.z)}); largest compression: <b>${fqu('stress',cmin.v)}</b> at (${ln(cmin.y)}, ${ln(cmin.z)}) from the centroid</div></div>`;
+      /* section with the axes and the neutral line */
+      const [g,w,h]=TL.cv(el,'obCv'); let ext=1e-12; if(loc) loc.flat().forEach(([y,z])=>{ ext=Math.max(ext,Math.abs(y),Math.abs(z)); }); else ext=circ.R; const k=(Math.min(w,h)/2-28)/ext, X=y=>w/2+y*k, Y=z=>h/2+8-z*k;
+      g.fillStyle='#E6ECFF'; g.strokeStyle='#0000FF'; g.lineWidth=1.3;
+      if(loc){ g.beginPath(); loc.forEach(p=>{ p.forEach(([y,z],i)=>i?g.lineTo(X(y),Y(z)):g.moveTo(X(y),Y(z))); g.closePath(); }); g.fill('evenodd'); g.stroke(); }
+      else { g.beginPath(); g.arc(X(0),Y(0),circ.R*k,0,7); if(circ.r>0) g.arc(X(0),Y(0),circ.r*k,0,7,true); g.fill('evenodd'); g.stroke(); }
+      const ax=(th,col,lab,dash)=>{ const c=Math.cos(th), s=Math.sin(th), L=ext*1.25; g.setLineDash(dash||[]); g.strokeStyle=col; g.lineWidth=1; g.beginPath(); g.moveTo(X(-L*c),Y(-L*s)); g.lineTo(X(L*c),Y(L*s)); g.stroke(); g.setLineDash([]); TL.txt(g,lab,X(L*c)+6*c,Y(L*s)-6*s,col); };
+      ax(0,'#777','y'); ax(Math.PI/2,'#777','z'); ax(thp,'#C07000','1',[5,3]); ax(thp+Math.PI/2,'#C07000','2',[5,3]);
+      if(Math.abs(cb)+Math.abs(cc)>0){ const n2=cb*cb+cc*cc, y0=-(N/A)*cb/n2, z0=-(N/A)*cc/n2, dy=cc/Math.sqrt(n2), dz=-cb/Math.sqrt(n2), L=ext*1.4;
+        g.save(); g.beginPath(); g.rect(4,18,w-8,h-22); g.clip(); g.strokeStyle='#000'; g.lineWidth=2; g.beginPath(); g.moveTo(X(y0-L*dy),Y(z0-L*dz)); g.lineTo(X(y0+L*dy),Y(z0+L*dz)); g.stroke(); g.restore(); TL.txt(g,'n.l.',X(y0+ext*1.1*dy),Y(z0+ext*1.1*dz)-8,'#000'); }
+      for(const [p,col] of [[tmax,'#C00000'],[cmin,'#0000C0']]) if(isFinite(p.v)){ g.fillStyle=col; g.beginPath(); g.arc(X(p.y),Y(p.z),3.5,0,7); g.fill(); TL.txt(g,fq('stress',p.v),X(p.y)+(p.y>=0?8:-8),Y(p.z)+(p.z>=0?-8:8),col,p.y>=0?'left':'right'); }
+      TL.txt(g,`Dashed: principal axes 1, 2; black: neutral line; σ in ${U('stress')}`,w/2,9,'#555');
+      /* Mohr's circle of inertia: I to the right, Iyz up */
+      const [m,w2,h2]=TL.cv(el,'obMc'), Imin=Math.min(0,I2), s2=Math.min((w2-60)/((I1-Imin)||1),(h2-40)/((2*R)||1e300)), Xm=I=>30+(I-Math.min(0,I2))*s2, Ym=v=>h2/2+4-v*s2;
+      m.strokeStyle='#999'; m.lineWidth=1; m.beginPath(); m.moveTo(Xm(Math.min(0,I2)),Ym(0)); m.lineTo(Xm(I1)+10,Ym(0)); m.stroke(); m.beginPath(); m.moveTo(Xm(0),Ym(R)-6); m.lineTo(Xm(0),Ym(-R)+6); m.stroke();
+      m.strokeStyle='#0000FF'; m.lineWidth=1.5; m.beginPath(); m.arc(Xm(C),Ym(0),R*s2,0,7); m.stroke();
+      m.strokeStyle='#C07000'; m.beginPath(); m.moveTo(Xm(Iy),Ym(Iyz)); m.lineTo(Xm(Iz),Ym(-Iyz)); m.stroke();
+      for(const [I,v,lab,col] of [[Iy,Iyz,'(Iy, Iyz)','#C07000'],[Iz,-Iyz,'(Iz, −Iyz)','#C07000'],[I1,0,'I1','#D00000'],[I2,0,'I2','#D00000']]){ m.fillStyle=col; m.beginPath(); m.arc(Xm(I),Ym(v),3,0,7); m.fill(); TL.txt(m,lab,Xm(I),Ym(v)+(v>0?-10:12),col); }
+      TL.txt(m,"Mohr's circle of inertia (I right, Iyz up)",w2/2,9,'#555'); };
+    el.addEventListener('input',run); el.addEventListener('change',run); run(); }); }
 
 /* ---- Torsion: circular shafts in segments (solid or hollow), τmax = T·c/J, φ = T·L/(G·J), J = π(d⁴ − di⁴)/32; and thin-walled closed
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */
