@@ -31,7 +31,7 @@ function updateStatus(){ if(document.activeElement!==$('#vH')) $('#vH').value=fq
 function syncCurFromSel(){ const ms=ui.res==='diag'&&ui.q==='S'&&ui.cut?[memById(ui.cut.mid)].filter(Boolean):selMembers();
   const key=ms.map(m=>m.id).join(','); if(key===ui._selKey) return; ui._selKey=key; if(!ms.length) return;
   for(const k of ['mat','sec']){ const v=ms[0][k]; if(v!=null&&ms.every(m=>m[k]===v)&&item(k,v)) M.cur[k]=v; } }
-function renderAll(){ syncCurFromSel(); renderTop(); renderSide(); renderKbd(); draw(); }
+function renderAll(){ syncCurFromSel(); renderTop(); renderSide(); renderKbd(); renderTabs(); draw(); }
 
 /* ---- load train panel (same fields as Ftool's) ---- */
 function panelTrain(){ const lst=L_('train'), cur=item('train',M.cur.train); let h=`<div class="pt">Load Train</div>`;

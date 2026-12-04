@@ -59,10 +59,11 @@ function dlgUnits(){ const fmtOpts=k=>FMTS.map(([f,d],i)=>`<option value="${i}" 
     b.querySelector('#uSI').onclick=()=>fill(defUnits('SI')); b.querySelector('#uKNM').onclick=()=>fill(defUnits('kNm')); b.querySelector('#uUS').onclick=()=>{};
     b.querySelector('[data-uk="len"]').onchange=e=>{ b.querySelector('[data-uk="ilM"]').value=e.target.value; };
     b.querySelector('#uOk').onclick=()=>{ b.querySelectorAll('[data-uk]').forEach(s=>{ const k=s.dataset.uk, [f,d]=FMTS[+b.querySelector(`[data-uf="${k}"]`).value]||['f',2]; M.units[k]={u:s.value,f,d}; }); ui.scaleVal={}; save(); closeDlg(); renderAll(); }; }); }
-function fileNew(){ pushUndo(); const keep={units:M.units,disp:M.disp,opt:M.opt,grid:M.grid}; M=newModel(); Object.assign(M,JSON.parse(JSON.stringify(keep))); exitResults(); clearSel(); ui.panel='mat'; ui.tool='select'; changed(); fit(); ui.msg='New model. Undo restores the previous one.'; renderTop(); }
+/* New: a new tab (or the current one if it is an empty untitled model), keeping units, display options and grid */
+function fileNew(){ const keep={units:M.units,disp:M.disp,opt:M.opt,grid:M.grid}, m=newModel(); Object.assign(m,JSON.parse(JSON.stringify(keep))); ui.panel='mat'; ui.tool='select'; tabOpenNew(m); ui.msg='New model.'; renderAll(); }
 function fileOpen(){ dlg('Open',`<p style="margin:0">Open an Ftool model (.ftl) or a Solidus model (.json), or paste its text below.</p><textarea id="opTxt" spellcheck="false" aria-label="Model text"></textarea>
   <div class="btnrow"><button class="pb" id="opFile">Choose file...</button><button class="pb def" id="opLoad">Open</button><button class="pb" data-close>Cancel</button></div><p id="opMsg" style="margin:0;color:var(--msg)"></p>`,b=>{ b.querySelector('#opFile').onclick=()=>$('#fOpen').click(); b.querySelector('#opLoad').onclick=()=>loadText(b.querySelector('#opTxt').value); }); }
-$('#fOpen').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const mode=e.target.dataset.mode; e.target.dataset.mode=''; const r=new FileReader(); r.onload=()=>mode==='import'?importProps(r.result):loadText(r.result); r.readAsText(f,'latin1'); e.target.value=''; };
+$('#fOpen').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const mode=e.target.dataset.mode; e.target.dataset.mode=''; if(mode!=='import') tabs.openName=f.name.replace(/(\.ftl)?\.(ftl|json|txt)$/i,''); const r=new FileReader(); r.onload=()=>mode==='import'?importProps(r.result):loadText(r.result); r.readAsText(f,'latin1'); e.target.value=''; };
 /* Ftool .ftl reader (format version 401, decoded from real files). Lists, sections, materials, dimension lines,
    supports and member attributes are read; anything not understood is reported instead of guessed silently. */
 const FTL_SEC={0:'integral',1:'rect',2:'I',3:'angle',4:'T',5:'C',6:'Z',7:'circle',8:'ring',9:'dangle',10:'girder',11:'box',12:'welded',13:'ewelded',14:'gerdau',15:'aisc',16:'mills',17:'vallourec'};
@@ -246,8 +247,8 @@ function importProps(t){ try{ const {model}=readModel(t); let n=0; pushUndo();
     for(const k of Object.keys(M.lists)) for(const it of model.lists[k]||[]){ if(L_(k).some(x=>x.name===it.name)) continue; L_(k).push({...JSON.parse(JSON.stringify(it)),id:'i'+(M.next.i++)}); n++; }
     closeDlg(); changed(); ui.msg=`${n} propert${n===1?'y':'ies'} imported.`; renderTop(); }
   catch(e){ const m=$('#imMsg'); if(m) m.textContent='That file could not be read.'; } }
-function loadText(t){ try{ if(/^\s*\d+\s+\d+\s*\r?\n/.test(t)){ const {model,warn}=parseFtl(t); pushUndo(); M=model; exitResults(); clearSel(); ui.tool='select'; closeDlg(); changed(); fit(); ui.msg=warn.length?warn.join(' '):'Ftool file opened.'; renderTop(); return; }
-  const o=JSON.parse(t); if(!o||o.v!==2||!Array.isArray(o.nodes)||!Array.isArray(o.members)||!o.lists) throw 0; pushUndo(); M=migrate(o); exitResults(); clearSel(); ui.tool='select'; closeDlg(); changed(); fit(); }
+function loadText(t){ try{ if(/^\s*\d+\s+\d+\s*\r?\n/.test(t)){ const {model,warn}=parseFtl(t); closeDlg(); ui.tool='select'; tabOpenNew(model,tabs.openName||undefined); tabs.openName=null; ui.msg=warn.length?warn.join(' '):'Ftool file opened.'; renderTop(); return; }
+  const o=JSON.parse(t); if(!o||o.v!==2||!Array.isArray(o.nodes)||!Array.isArray(o.members)||!o.lists) throw 0; closeDlg(); ui.tool='select'; tabOpenNew(migrate(o),tabs.openName||undefined); tabs.openName=null; renderAll(); }
   catch(e){ const m=$('#opMsg'); if(m) m.textContent='That is not a Solidus model file.'; } }
 // Save: Ftool's .ftl (default, opens in Ftool 4.x) or Solidus's .json (keeps everything, including Solidus-only settings).
 // Downloads are blocked inside some embedded pages, so the text is also shown for copying.
@@ -265,9 +266,9 @@ function fileSave(){ let fmt='ftl'; const text=()=>fmt==='ftl'?writeFtl(M):JSON.
       const data=fmt==='ftl'?Uint8Array.from(t,c=>{ const k=c.charCodeAt(0); return k<256?k:63; }):t;   /* Ftool reads Latin-1 */
       /* inside the claude.ai viewer, files go through its downloads capability, which allows .txt but not .ftl */
       const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
-      if(dl){ try{ await dl.save({filename:fileName+(fmt==='ftl'?'.ftl.txt':'.json'),data}); ui.msg=fmt==='ftl'?'Saved. Rename the file to end in .ftl before opening it in Ftool.':'Saved.'; }
+      if(dl){ try{ await dl.save({filename:fileName+(fmt==='ftl'?'.ftl.txt':'.json'),data}); ui.msg=fmt==='ftl'?'Saved. Rename the file to end in .ftl before opening it in Ftool.':'Saved.'; tabDirty(false); renderTabs(); save(); }
         catch(e){ ui.msg=e&&e.code==='declined'?'':'This page cannot save files here. Use Copy and save the text yourself.'; } renderTop(); return; }
-      try{ const u=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})), el=document.createElement('a'); el.href=u; el.download=fileName+'.'+fmt; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+      try{ const u=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})), el=document.createElement('a'); el.href=u; el.download=fileName+'.'+fmt; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); tabDirty(false); renderTabs(); save(); }
       catch(e){ ui.msg='This page cannot download files here. Use Copy and save the text yourself.'; renderTop(); } }; }); }
 function copyText(t,btn,ta){ const ok=()=>{ btn.textContent='Copied'; setTimeout(()=>btn.textContent='Copy',1200); }; const fb=()=>{ if(ta){ ta.focus(); ta.select(); } btn.textContent='Press Ctrl+C'; };
   try{ navigator.clipboard.writeText(t).then(ok,fb); }catch(e){ fb(); } }

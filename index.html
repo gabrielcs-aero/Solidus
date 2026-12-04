@@ -18,7 +18,7 @@ html,body{height:100%}
 body{margin:0;background:var(--chrome);color:var(--text);font:12px/1.35 var(--ui)}
 *{box-sizing:border-box}
 button,input,select{font:inherit;color:inherit}
-.win{height:100%;display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;
+.win{height:100%;display:grid;grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto;
   padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
 .menubar{display:flex;gap:0;background:#FFFFFF;border-bottom:1px solid var(--chrome-line);padding:0 4px}
 .menubar>button{background:none;border:1px solid transparent;padding:2px 7px;font-size:13px;cursor:default}
@@ -150,6 +150,12 @@ button,input,select{font:inherit;color:inherit}
 .kd .vt button{writing-mode:vertical-rl;transform:rotate(180deg);border:1px solid var(--chrome-line);background:var(--chrome);padding:6px 2px;cursor:default;font-size:11px}
 .kd .vt button[aria-selected="true"]{background:var(--field);border-right-color:var(--field)}
 .kd fieldset{border:1px solid var(--chrome-dark);padding:4px 6px;margin:0}
+.mtabs{display:flex;align-items:flex-end;gap:2px;padding:3px 6px 0 40px;border-bottom:1px solid var(--canvas-line);background:var(--chrome);overflow-x:auto;min-height:26px}
+.mtab{display:flex;align-items:center;gap:4px;max-width:220px;height:22px;padding:0 2px 0 9px;border:1px solid var(--chrome-dark);border-bottom:0;border-radius:3px 3px 0 0;background:#E4E4E4;cursor:default;white-space:nowrap;flex-shrink:0}
+.mtab span{overflow:hidden;text-overflow:ellipsis} .mtab:hover{background:var(--hot)}
+.mtab[aria-selected="true"]{background:#FFFFFF;border-color:var(--canvas-line);height:24px;margin-bottom:-1px}
+.mtx{border:0;background:none;width:18px;height:18px;padding:0;font-size:11px;line-height:1;color:var(--muted);border-radius:2px;cursor:default} .mtx:hover{background:#E81123;color:#fff}
+.mtadd{border:1px solid transparent;background:none;width:24px;height:22px;font-size:16px;line-height:1;cursor:default;flex-shrink:0} .mtadd:hover{background:var(--hot);border-color:var(--hot-line)}
 .tour{position:fixed;z-index:36;width:360px;max-width:calc(100vw - 16px);background:var(--chrome);border:1px solid #888;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .tour .tt{background:#FFFFFF;padding:4px 4px 4px 10px;border-bottom:1px solid var(--chrome-line);display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none}
 .tour .tt b{font-weight:400}
@@ -234,6 +240,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" id="bStepDiv" title="Divide each member into equal segments no longer than the step"></button>
     <button class="ib" id="bStepStart" title="Take steps from the start of each member"></button>
   </div>
+  <div class="mtabs" id="mtabs" role="tablist" aria-label="Open models"></div>
   <div class="main">
     <div class="ltb">
       <button class="ib" data-tool="select" title="Select members or nodes (ESC)"></button>
@@ -976,8 +983,8 @@ const C=()=>PAL[M.disp.bg]||PAL.white;
 const SZ={S:.75,M:1,L:1.35}, sz=k=>SZ[M.opt[k]]||1;
 const FONT=()=>`${Math.round(11*sz('text'))}px Arial, Helvetica, sans-serif`;
 
-function save(){ try{ localStorage.setItem(LS,JSON.stringify(M)); }catch(e){} }
-function pushUndo(){ ui.undo.push(JSON.stringify(M)); if(ui.undo.length>100) ui.undo.shift(); ui.redo=[]; }
+function save(){ tabSaveCur(); }   /* the active tab's key (22a-tabs) */
+function pushUndo(){ tabDirty(true); ui.undo.push(JSON.stringify(M)); if(ui.undo.length>100) ui.undo.shift(); ui.redo=[]; }
 function changed(){ save(); if(ui.res) recompute(); renderAll(); }
 function commit(fn){ pushUndo(); fn(); changed(); }
 function undo(){ if(!ui.undo.length) return; ui.redo.push(JSON.stringify(M)); M=JSON.parse(ui.undo.pop()); clearSel(); changed(); }
@@ -1822,7 +1829,7 @@ function updateStatus(){ if(document.activeElement!==$('#vH')) $('#vH').value=fq
 function syncCurFromSel(){ const ms=ui.res==='diag'&&ui.q==='S'&&ui.cut?[memById(ui.cut.mid)].filter(Boolean):selMembers();
   const key=ms.map(m=>m.id).join(','); if(key===ui._selKey) return; ui._selKey=key; if(!ms.length) return;
   for(const k of ['mat','sec']){ const v=ms[0][k]; if(v!=null&&ms.every(m=>m[k]===v)&&item(k,v)) M.cur[k]=v; } }
-function renderAll(){ syncCurFromSel(); renderTop(); renderSide(); renderKbd(); draw(); }
+function renderAll(){ syncCurFromSel(); renderTop(); renderSide(); renderKbd(); renderTabs(); draw(); }
 
 /* ---- load train panel (same fields as Ftool's) ---- */
 function panelTrain(){ const lst=L_('train'), cur=item('train',M.cur.train); let h=`<div class="pt">Load Train</div>`;
@@ -3461,7 +3468,7 @@ const TOUR=[
  {t:'Welcome',
   b:()=>`<p>This walkthrough builds a <b>simply supported beam</b> 6 m long under a uniform load of 10 kN/m, then reads its diagrams, its deflection and the value at a point, checking each result against the hand calculation.</p>
    <p>The control to use next is circled in orange. Do each step yourself, or press <b>Do it for me</b>. Next and Back move between steps at any time.</p>
-   <p>Start from an empty model: press <b>New</b> (Undo brings your current model back).</p>`,
+   <p>Start from an empty model: press <b>New</b>. It opens in a new tab; your current model stays in its own tab.</p>`,
   tgt:()=>M.members.length?['#bNew','Press New']:null, done:()=>!M.members.length,
   doIt:()=>{ if(M.members.length) fileNew(); }},
  {t:'1. Draw the member',
@@ -3626,10 +3633,11 @@ function dlgUnits(){ const fmtOpts=k=>FMTS.map(([f,d],i)=>`<option value="${i}" 
     b.querySelector('#uSI').onclick=()=>fill(defUnits('SI')); b.querySelector('#uKNM').onclick=()=>fill(defUnits('kNm')); b.querySelector('#uUS').onclick=()=>{};
     b.querySelector('[data-uk="len"]').onchange=e=>{ b.querySelector('[data-uk="ilM"]').value=e.target.value; };
     b.querySelector('#uOk').onclick=()=>{ b.querySelectorAll('[data-uk]').forEach(s=>{ const k=s.dataset.uk, [f,d]=FMTS[+b.querySelector(`[data-uf="${k}"]`).value]||['f',2]; M.units[k]={u:s.value,f,d}; }); ui.scaleVal={}; save(); closeDlg(); renderAll(); }; }); }
-function fileNew(){ pushUndo(); const keep={units:M.units,disp:M.disp,opt:M.opt,grid:M.grid}; M=newModel(); Object.assign(M,JSON.parse(JSON.stringify(keep))); exitResults(); clearSel(); ui.panel='mat'; ui.tool='select'; changed(); fit(); ui.msg='New model. Undo restores the previous one.'; renderTop(); }
+/* New: a new tab (or the current one if it is an empty untitled model), keeping units, display options and grid */
+function fileNew(){ const keep={units:M.units,disp:M.disp,opt:M.opt,grid:M.grid}, m=newModel(); Object.assign(m,JSON.parse(JSON.stringify(keep))); ui.panel='mat'; ui.tool='select'; tabOpenNew(m); ui.msg='New model.'; renderAll(); }
 function fileOpen(){ dlg('Open',`<p style="margin:0">Open an Ftool model (.ftl) or a Solidus model (.json), or paste its text below.</p><textarea id="opTxt" spellcheck="false" aria-label="Model text"></textarea>
   <div class="btnrow"><button class="pb" id="opFile">Choose file...</button><button class="pb def" id="opLoad">Open</button><button class="pb" data-close>Cancel</button></div><p id="opMsg" style="margin:0;color:var(--msg)"></p>`,b=>{ b.querySelector('#opFile').onclick=()=>$('#fOpen').click(); b.querySelector('#opLoad').onclick=()=>loadText(b.querySelector('#opTxt').value); }); }
-$('#fOpen').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const mode=e.target.dataset.mode; e.target.dataset.mode=''; const r=new FileReader(); r.onload=()=>mode==='import'?importProps(r.result):loadText(r.result); r.readAsText(f,'latin1'); e.target.value=''; };
+$('#fOpen').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const mode=e.target.dataset.mode; e.target.dataset.mode=''; if(mode!=='import') tabs.openName=f.name.replace(/(\.ftl)?\.(ftl|json|txt)$/i,''); const r=new FileReader(); r.onload=()=>mode==='import'?importProps(r.result):loadText(r.result); r.readAsText(f,'latin1'); e.target.value=''; };
 /* Ftool .ftl reader (format version 401, decoded from real files). Lists, sections, materials, dimension lines,
    supports and member attributes are read; anything not understood is reported instead of guessed silently. */
 const FTL_SEC={0:'integral',1:'rect',2:'I',3:'angle',4:'T',5:'C',6:'Z',7:'circle',8:'ring',9:'dangle',10:'girder',11:'box',12:'welded',13:'ewelded',14:'gerdau',15:'aisc',16:'mills',17:'vallourec'};
@@ -3813,8 +3821,8 @@ function importProps(t){ try{ const {model}=readModel(t); let n=0; pushUndo();
     for(const k of Object.keys(M.lists)) for(const it of model.lists[k]||[]){ if(L_(k).some(x=>x.name===it.name)) continue; L_(k).push({...JSON.parse(JSON.stringify(it)),id:'i'+(M.next.i++)}); n++; }
     closeDlg(); changed(); ui.msg=`${n} propert${n===1?'y':'ies'} imported.`; renderTop(); }
   catch(e){ const m=$('#imMsg'); if(m) m.textContent='That file could not be read.'; } }
-function loadText(t){ try{ if(/^\s*\d+\s+\d+\s*\r?\n/.test(t)){ const {model,warn}=parseFtl(t); pushUndo(); M=model; exitResults(); clearSel(); ui.tool='select'; closeDlg(); changed(); fit(); ui.msg=warn.length?warn.join(' '):'Ftool file opened.'; renderTop(); return; }
-  const o=JSON.parse(t); if(!o||o.v!==2||!Array.isArray(o.nodes)||!Array.isArray(o.members)||!o.lists) throw 0; pushUndo(); M=migrate(o); exitResults(); clearSel(); ui.tool='select'; closeDlg(); changed(); fit(); }
+function loadText(t){ try{ if(/^\s*\d+\s+\d+\s*\r?\n/.test(t)){ const {model,warn}=parseFtl(t); closeDlg(); ui.tool='select'; tabOpenNew(model,tabs.openName||undefined); tabs.openName=null; ui.msg=warn.length?warn.join(' '):'Ftool file opened.'; renderTop(); return; }
+  const o=JSON.parse(t); if(!o||o.v!==2||!Array.isArray(o.nodes)||!Array.isArray(o.members)||!o.lists) throw 0; closeDlg(); ui.tool='select'; tabOpenNew(migrate(o),tabs.openName||undefined); tabs.openName=null; renderAll(); }
   catch(e){ const m=$('#opMsg'); if(m) m.textContent='That is not a Solidus model file.'; } }
 // Save: Ftool's .ftl (default, opens in Ftool 4.x) or Solidus's .json (keeps everything, including Solidus-only settings).
 // Downloads are blocked inside some embedded pages, so the text is also shown for copying.
@@ -3832,14 +3840,80 @@ function fileSave(){ let fmt='ftl'; const text=()=>fmt==='ftl'?writeFtl(M):JSON.
       const data=fmt==='ftl'?Uint8Array.from(t,c=>{ const k=c.charCodeAt(0); return k<256?k:63; }):t;   /* Ftool reads Latin-1 */
       /* inside the claude.ai viewer, files go through its downloads capability, which allows .txt but not .ftl */
       const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
-      if(dl){ try{ await dl.save({filename:fileName+(fmt==='ftl'?'.ftl.txt':'.json'),data}); ui.msg=fmt==='ftl'?'Saved. Rename the file to end in .ftl before opening it in Ftool.':'Saved.'; }
+      if(dl){ try{ await dl.save({filename:fileName+(fmt==='ftl'?'.ftl.txt':'.json'),data}); ui.msg=fmt==='ftl'?'Saved. Rename the file to end in .ftl before opening it in Ftool.':'Saved.'; tabDirty(false); renderTabs(); save(); }
         catch(e){ ui.msg=e&&e.code==='declined'?'':'This page cannot save files here. Use Copy and save the text yourself.'; } renderTop(); return; }
-      try{ const u=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})), el=document.createElement('a'); el.href=u; el.download=fileName+'.'+fmt; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+      try{ const u=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})), el=document.createElement('a'); el.href=u; el.download=fileName+'.'+fmt; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); tabDirty(false); renderTabs(); save(); }
       catch(e){ ui.msg='This page cannot download files here. Use Copy and save the text yourself.'; renderTop(); } }; }); }
 function copyText(t,btn,ta){ const ok=()=>{ btn.textContent='Copied'; setTimeout(()=>btn.textContent='Copy',1200); }; const fb=()=>{ if(ta){ ta.focus(); ta.select(); } btn.textContent='Press Ctrl+C'; };
   try{ navigator.clipboard.writeText(t).then(ok,fb); }catch(e){ fb(); } }
 function exportClip(){ try{ cv.toBlob(b=>{ navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>{ ui.msg='Screen image copied to the clipboard.'; renderTop(); },()=>{ ui.msg='The browser did not allow copying the image.'; renderTop(); }); }); }catch(e){ ui.msg='The browser did not allow copying the image.'; renderTop(); } }
 function printModel(){ draw(); try{ window.print(); }catch(e){} }
+
+/* ================= Model tabs (Solidus; Ftool opens one model per window) =================
+   One record per tab: {id, name, dirty, M, undo, redo, view, res, q, sel}. The globals M, ui.undo/redo, view and fileName always belong
+   to the active tab; tabStash() copies them into its record, tabLoad() points them at another. Storage: one key per tab
+   (`solidus.tab.<id>` = {name, dirty, model}) and the order in `solidus.tabs`, so two windows editing different tabs never overwrite each
+   other; each window keeps its own active tab in sessionStorage. A storage event on the active tab's key means another window changed it. */
+const LS_TABS='solidus.tabs', LS_TAB='solidus.tab.', SS_ACTIVE='solidus.active';
+const tabs={list:[],cur:null,seq:1,openName:null,warned:false};
+const curTab=()=>tabs.list.find(t=>t.id===tabs.cur);
+const tabEmpty=t=>!t.M.nodes.length&&!t.M.members.length&&!t.M.dims.length;
+function tabNewId(){ let id; do id='t'+Date.now().toString(36)+(tabs.seq++); while(tabs.list.some(t=>t.id===id)); return id; }
+function tabUntitled(){ const used=new Set(tabs.list.map(t=>t===curTab()?fileName:t.name)); if(!used.has('untitled')) return 'untitled'; let k=2; while(used.has(`untitled (${k})`)) k++; return `untitled (${k})`; }
+function tabMake(model,name){ return {id:tabNewId(),name,dirty:false,M:model,undo:[],redo:[],view:null,res:null,q:'M',sel:null}; }
+function tabStash(){ const t=curTab(); if(!t) return; Object.assign(t,{M,name:fileName,undo:ui.undo,redo:ui.redo,view:{...view},res:ui.res==='diag'?'diag':null,q:ui.q,sel:ui.sel.t?{t:ui.sel.t,ids:[...ui.sel.ids]}:null}); }
+function tabLoad(t){ closeMenu(); if(typeof closeDlg==='function'&&!$('#ov').hidden) closeDlg(); exitResults(); tabs.cur=t.id; M=t.M; ui.undo=t.undo; ui.redo=t.redo; fileName=t.name;
+  clearSel(); ui._selKey=null; ui.info=null; ui.creating=null; ui.renaming=null; ui.cut=null; ui.pts=[]; ui.trfPts=[]; ui.msg=''; if(ui.tool==='results') ui.tool='select';
+  if(t.view) Object.assign(view,t.view); else fit();
+  if(t.sel) ui.sel={t:t.sel.t,ids:new Set(t.sel.ids.filter(id=>t.sel.t==='n'?nodeById(id):memById(id))),dims:new Set()};
+  try{ sessionStorage.setItem(SS_ACTIVE,t.id); }catch(e){}
+  if(t.res&&M.members.length){ enterResults(t.res,t.q); } else { ui.q=t.q||ui.q; renderAll(); } }
+function tabSwitch(id){ if(id===tabs.cur) return; const t=tabs.list.find(x=>x.id===id); if(!t) return; tabStash(); tabLoad(t); }
+function tabCycle(d){ if(tabs.list.length<2) return; const i=tabs.list.findIndex(t=>t.id===tabs.cur); tabSwitch(tabs.list[(i+d+tabs.list.length)%tabs.list.length].id); }
+/* a new tab, or the current one when it is an empty untitled model nobody changed */
+function tabOpenNew(model,name){ const c=curTab(); tabStash();
+  if(c&&tabEmpty(c)&&!c.dirty&&/^untitled/.test(c.name)){ c.M=model; c.name=name||c.name; c.undo=[]; c.redo=[]; c.view=null; c.res=null; c.sel=null; tabLoad(c); }
+  else { const t=tabMake(model,name||tabUntitled()); const i=tabs.list.findIndex(x=>x.id===tabs.cur); tabs.list.splice(i+1,0,t); tabLoad(t); }
+  save(); tabSaveList(); }
+function tabClose(id,force){ const t=tabs.list.find(x=>x.id===id); if(!t) return; const nm=t.id===tabs.cur?fileName:t.name, dirty=t.id===tabs.cur?curTab().dirty:t.dirty;
+  if(dirty&&!force){ if(t.id!==tabs.cur) tabSwitch(t.id);
+    dlg('Solidus',`<p style="margin:0">Save changes to ${esc(nm)}?</p><div class="btnrow"><button class="pb def" id="tcSave">Save...</button><button class="pb" id="tcDrop">Close without saving</button><button class="pb" data-close>Cancel</button></div>`,
+      b=>{ b.querySelector('#tcSave').onclick=()=>{ closeDlg(); fileSave(); }; b.querySelector('#tcDrop').onclick=()=>{ closeDlg(); tabClose(id,true); }; }); return; }
+  const i=tabs.list.indexOf(t); try{ localStorage.removeItem(LS_TAB+t.id); }catch(e){}
+  if(tabs.list.length===1){ t.M=newModel(); Object.assign(t,{name:'untitled',dirty:false,undo:[],redo:[],view:null,res:null,sel:null}); tabLoad(t); }
+  else { tabs.list.splice(i,1); if(t.id===tabs.cur) tabLoad(tabs.list[Math.min(i,tabs.list.length-1)]); }
+  tabSaveList(); save(); renderAll(); }
+function tabSaveList(){ try{ localStorage.setItem(LS_TABS,JSON.stringify(tabs.list.map(t=>t.id))); }catch(e){} }
+function tabSaveCur(){ const t=curTab(); if(!t) return; t.name=fileName; try{ localStorage.setItem(LS_TAB+t.id,JSON.stringify({name:t.name,dirty:t.dirty,model:M})); }catch(e){} }
+function tabDirty(on){ const t=curTab(); if(t&&t.dirty!==on){ t.dirty=on; renderTabs(); } }
+function tabRead(id){ try{ const o=JSON.parse(localStorage.getItem(LS_TAB+id)||'null'); if(o&&o.model&&o.model.v===2&&Array.isArray(o.model.nodes)){ const t=tabMake(migrate(o.model),o.name||'untitled'); t.id=id; t.dirty=!!o.dirty; return t; } }catch(e){} return null; }
+/* boot: the saved tabs, else the older single-model keys into the first tab, else the built-in example */
+function tabsBoot(){ let ids=[]; try{ ids=JSON.parse(localStorage.getItem(LS_TABS)||'[]'); }catch(e){}
+  tabs.list=(Array.isArray(ids)?ids:[]).map(tabRead).filter(Boolean);
+  if(!tabs.list.length){ let m=null; try{ const o=JSON.parse([LS,...LS_OLDS].map(k=>localStorage.getItem(k)).find(Boolean)||'null'); if(o&&o.v===2&&Array.isArray(o.nodes)) m=migrate(o); }catch(e){}
+    let first=false; if(!m){ exampleModel(); m=M; first=true; } tabs.list=[tabMake(m,first?'example':'untitled')]; if(first) ui.msg='New to Solidus? Help > Getting Started builds a beam step by step.'; }
+  let a=null; try{ a=sessionStorage.getItem(SS_ACTIVE); }catch(e){} const t=tabs.list.find(x=>x.id===a)||tabs.list[0];
+  tabs.cur=t.id; M=t.M; fileName=t.name; ui.undo=t.undo; ui.redo=t.redo; try{ sessionStorage.setItem(SS_ACTIVE,t.id); }catch(e){} tabSaveList(); tabSaveCur(); }
+function renderTabs(){ const el=$('#mtabs'); if(!el) return; const c=curTab(); if(c) c.name=fileName;
+  el.innerHTML=tabs.list.map(t=>`<div class="mtab" role="tab" data-tab="${t.id}" aria-selected="${t.id===tabs.cur}" title="${esc(t.name)}${t.dirty?' (modified)':''}"><span>${esc(t.name)}${t.dirty?' *':''}</span><button class="mtx" data-tabx="${t.id}" aria-label="Close ${esc(t.name)}" title="Close">✕</button></div>`).join('')
+    +`<button class="mtadd" id="mtAdd" title="New model in a new tab (File > New)" aria-label="New tab">+</button>`;
+  document.title=(c?c.name+(c.dirty?' *':'')+' - ':'')+'Solidus'; }
+$('#mtabs').addEventListener('click',e=>{ const x=e.target.closest('[data-tabx]'); if(x){ e.stopPropagation(); tabClose(x.dataset.tabx); return; }
+  if(e.target.closest('#mtAdd')){ fileNew(); return; } const t=e.target.closest('[data-tab]'); if(t) tabSwitch(t.dataset.tab); });
+$('#mtabs').addEventListener('auxclick',e=>{ const t=e.target.closest('[data-tab]'); if(t&&e.button===1){ e.preventDefault(); tabClose(t.dataset.tab); } });
+/* Ctrl+Tab / Ctrl+Shift+Tab (most browsers keep these for their own tabs; Ctrl+Alt+PageDown / PageUp always reach the page) */
+window.addEventListener('keydown',e=>{ if(!e.ctrlKey) return; if(e.key==='Tab'){ e.preventDefault(); tabCycle(e.shiftKey?-1:1); } else if(e.altKey&&(e.key==='PageDown'||e.key==='PageUp')){ e.preventDefault(); tabCycle(e.key==='PageDown'?1:-1); } });
+/* another window: a new or closed tab updates the list; a change to the tab shown here gets a warning */
+window.addEventListener('storage',e=>{ if(!e.key) return;
+  if(e.key===LS_TABS){ let ids=[]; try{ ids=JSON.parse(e.newValue||'[]'); }catch(_){ return; } tabStash();
+    const keep=tabs.list.filter(t=>ids.includes(t.id)||t.id===tabs.cur), add=ids.filter(id=>!keep.some(t=>t.id===id)).map(tabRead).filter(Boolean);
+    tabs.list=[...keep,...add].sort((a,b)=>(ids.indexOf(a.id)+1||1e9)-(ids.indexOf(b.id)+1||1e9)); renderTabs(); return; }
+  if(e.key.startsWith(LS_TAB)){ const id=e.key.slice(LS_TAB.length);
+    if(id===tabs.cur){ if(e.newValue){ ui.msg=`${fileName} was changed in another window. The two copies will overwrite each other; close it in one of them.`; renderTop(); } }
+    else { const t=tabs.list.find(x=>x.id===id), n=e.newValue&&tabRead(id); if(!n) return;
+      if(t){ t.M=n.M; t.name=n.name; t.dirty=n.dirty; t.view=null; t.undo=[]; t.redo=[]; }
+      else { let ids=[]; try{ ids=JSON.parse(localStorage.getItem(LS_TABS)||'[]'); }catch(_){} if(!ids.includes(id)) return; tabs.list.push(n); tabs.list.sort((a,b)=>(ids.indexOf(a.id)+1||1e9)-(ids.indexOf(b.id)+1||1e9)); }
+      renderTabs(); } } });
 /* ================= Vector export (Export Model Screen > DXF..., SVG...) =================
    The drawing code runs once more against a recording context that has the canvas API it uses, so the file holds exactly what the
    screen shows. SVG keeps screen coordinates (pixels, the visible window); DXF converts back to model coordinates (metres, y up),
@@ -3961,8 +4035,7 @@ mills:"Aluma Single:VA 140=140.72 2.79 85.09 63.5 82.56 1100.08 2.8207e+06 63|VA
 /* ================= Boot ================= */
 (function boot(){
   paintIcons();
-  try{ const o=JSON.parse([LS,...LS_OLDS].map(k=>localStorage.getItem(k)).find(Boolean)||'null'); if(o&&o.v===2&&Array.isArray(o.nodes)) M=migrate(o); }catch(e){}
-  if(!M){ exampleModel(); ui.msg='New to Solidus? Help > Getting Started builds a beam step by step.'; }
+  tabsBoot();   /* saved tabs, else the older single-model keys, else the example (22a-tabs) */
   new ResizeObserver(resize).observe($('#stage')); resize(); renderAll();
 })();
 window.__solidus={vecRecord,toSVG,toDXF,profTables,profList,profRec,profProps,toS:(x,y)=>toS(x,y),computeEnv,envAt,envSetup,envTrain,envIL,trainPath,defaultTrainPath,trainLayout,ilTrainCalc,analyze,buildSystem,influence,secCalc,secWidth,secBreaks,secGeom,orientOps,parseFtl,writeFtl,sectionStress,classify,newModel,exampleModel,get M(){return M;},set M(v){M=v;},ui};

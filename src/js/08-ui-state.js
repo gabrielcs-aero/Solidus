@@ -14,8 +14,8 @@ const C=()=>PAL[M.disp.bg]||PAL.white;
 const SZ={S:.75,M:1,L:1.35}, sz=k=>SZ[M.opt[k]]||1;
 const FONT=()=>`${Math.round(11*sz('text'))}px Arial, Helvetica, sans-serif`;
 
-function save(){ try{ localStorage.setItem(LS,JSON.stringify(M)); }catch(e){} }
-function pushUndo(){ ui.undo.push(JSON.stringify(M)); if(ui.undo.length>100) ui.undo.shift(); ui.redo=[]; }
+function save(){ tabSaveCur(); }   /* the active tab's key (22a-tabs) */
+function pushUndo(){ tabDirty(true); ui.undo.push(JSON.stringify(M)); if(ui.undo.length>100) ui.undo.shift(); ui.redo=[]; }
 function changed(){ save(); if(ui.res) recompute(); renderAll(); }
 function commit(fn){ pushUndo(); fn(); changed(); }
 function undo(){ if(!ui.undo.length) return; ui.redo.push(JSON.stringify(M)); M=JSON.parse(ui.undo.pop()); clearSel(); changed(); }

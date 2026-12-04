@@ -18,7 +18,7 @@ html,body{height:100%}
 body{margin:0;background:var(--chrome);color:var(--text);font:12px/1.35 var(--ui)}
 *{box-sizing:border-box}
 button,input,select{font:inherit;color:inherit}
-.win{height:100%;display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;
+.win{height:100%;display:grid;grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto;
   padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
 .menubar{display:flex;gap:0;background:#FFFFFF;border-bottom:1px solid var(--chrome-line);padding:0 4px}
 .menubar>button{background:none;border:1px solid transparent;padding:2px 7px;font-size:13px;cursor:default}
@@ -150,6 +150,12 @@ button,input,select{font:inherit;color:inherit}
 .kd .vt button{writing-mode:vertical-rl;transform:rotate(180deg);border:1px solid var(--chrome-line);background:var(--chrome);padding:6px 2px;cursor:default;font-size:11px}
 .kd .vt button[aria-selected="true"]{background:var(--field);border-right-color:var(--field)}
 .kd fieldset{border:1px solid var(--chrome-dark);padding:4px 6px;margin:0}
+.mtabs{display:flex;align-items:flex-end;gap:2px;padding:3px 6px 0 40px;border-bottom:1px solid var(--canvas-line);background:var(--chrome);overflow-x:auto;min-height:26px}
+.mtab{display:flex;align-items:center;gap:4px;max-width:220px;height:22px;padding:0 2px 0 9px;border:1px solid var(--chrome-dark);border-bottom:0;border-radius:3px 3px 0 0;background:#E4E4E4;cursor:default;white-space:nowrap;flex-shrink:0}
+.mtab span{overflow:hidden;text-overflow:ellipsis} .mtab:hover{background:var(--hot)}
+.mtab[aria-selected="true"]{background:#FFFFFF;border-color:var(--canvas-line);height:24px;margin-bottom:-1px}
+.mtx{border:0;background:none;width:18px;height:18px;padding:0;font-size:11px;line-height:1;color:var(--muted);border-radius:2px;cursor:default} .mtx:hover{background:#E81123;color:#fff}
+.mtadd{border:1px solid transparent;background:none;width:24px;height:22px;font-size:16px;line-height:1;cursor:default;flex-shrink:0} .mtadd:hover{background:var(--hot);border-color:var(--hot-line)}
 .tour{position:fixed;z-index:36;width:360px;max-width:calc(100vw - 16px);background:var(--chrome);border:1px solid #888;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .tour .tt{background:#FFFFFF;padding:4px 4px 4px 10px;border-bottom:1px solid var(--chrome-line);display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none}
 .tour .tt b{font-weight:400}
@@ -234,6 +240,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="ib" id="bStepDiv" title="Divide each member into equal segments no longer than the step"></button>
     <button class="ib" id="bStepStart" title="Take steps from the start of each member"></button>
   </div>
+  <div class="mtabs" id="mtabs" role="tablist" aria-label="Open models"></div>
   <div class="main">
     <div class="ltb">
       <button class="ib" data-tool="select" title="Select members or nodes (ESC)"></button>

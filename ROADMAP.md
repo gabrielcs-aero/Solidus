@@ -98,6 +98,10 @@ Follows the course content in order: stress analysis, theory of elasticity, fail
 - [x] Singularity functions (Macaulay brackets) for a beam made of several members, with hinges (Tools > Deflection by Singularity Functions)
 - [x] Superposition: each load case alone, summed at a point, with the handbook formulas for simply supported beams and cantilevers (Tools > Superposition)
 
+## Working with models
+
+- [x] Several models open at once, one per tab, each with its own undo history, view, results mode and selection; kept in the browser between visits; safe with two windows open
+
 ## Learning aids
 
 - [x] Help > Getting Started: guided walkthrough in the program (simply supported beam, from drawing to a point query)

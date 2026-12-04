@@ -17,7 +17,7 @@ The beam: span L = 6 m, pinned at the left end, on a roller at the right end, co
 
 Open **Help > Getting Started**. The card at the bottom left explains each step; the orange ring marks the control to use next, and the line under the text says what to do. **Do it for me** performs the step; **Next** and **Back** move between steps at any time; you can drag the card by its title bar.
 
-Start from an empty model with **New** (the first toolbar button). Undo brings back the model you had.
+Start from an empty model with **New** (the first toolbar button, or **+** in the tab strip above the canvas). The new model opens in its own tab; the one you had stays in its tab.
 
 ![Welcome](docs/img/tut-01-welcome.png)
 

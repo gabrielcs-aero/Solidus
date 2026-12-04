@@ -27,7 +27,7 @@ const TOUR=[
  {t:'Welcome',
   b:()=>`<p>This walkthrough builds a <b>simply supported beam</b> 6 m long under a uniform load of 10 kN/m, then reads its diagrams, its deflection and the value at a point, checking each result against the hand calculation.</p>
    <p>The control to use next is circled in orange. Do each step yourself, or press <b>Do it for me</b>. Next and Back move between steps at any time.</p>
-   <p>Start from an empty model: press <b>New</b> (Undo brings your current model back).</p>`,
+   <p>Start from an empty model: press <b>New</b>. It opens in a new tab; your current model stays in its own tab.</p>`,
   tgt:()=>M.members.length?['#bNew','Press New']:null, done:()=>!M.members.length,
   doIt:()=>{ if(M.members.length) fileNew(); }},
  {t:'1. Draw the member',
