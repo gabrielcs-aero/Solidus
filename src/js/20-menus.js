@@ -9,6 +9,7 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
     ['Export Line Results',null,'',false,'',[['Step Values...','lines:step','',noRes||!(M.step>0)],['Display Resolution...','lines:disp','',noRes]]],'-',
     ['Export Model Screen',null,'',false,'',[['Clipboard','clip','Ctrl+C'],['Print...','print','Ctrl+P'],...['CGM Metafile...','DGN...','DXF...','Enhanced Metafile (EMF)...','Encapsulated PostScript...','PDF...','PostScript...','SVG...','PNG Image...'].map(l=>{ const f={'DXF...':'dxf','SVG...':'svg','PDF...':'pdf','Encapsulated PostScript...':'eps','PostScript...':'ps','PNG Image...':'png'}[l]; return f?[l,'vexp:'+f]:[l,null,'',true]; })]],
     ['Totals','totals'],['Model View Limits','limits'],'-',['Exit',null,'',true]];
+  if(name==='help') return [['Getting Started...','help:tour'],['User Guide (online)...','help:guide'],'-',['Report a Problem (online)...','help:issue']];   /* Solidus: Ftool 4.01 has no Help menu */
   if(name==='tools'){ const sub=(l,k)=>[l,null,'',false,null,k]; return [
     sub('Stress and Strain',[["Plane Stress and Mohr's Circle...",'tool:mohr'],['Stress Tensor (3D)...','tool:tensor'],['Strain Rosette...','tool:ros'],['Failure Criteria...','tool:fail']]),
     sub('Cross-Sections',[['Composite Section...','tool:comp'],['Unsymmetrical Bending...','tool:obl'],['Shear Center...','tool:sc']]),'-',
@@ -42,6 +43,7 @@ function menuClick(e){ const b=e.target.closest('[data-mact]'); if(!b||b.disable
   else if(a==='size'){ if(p==='suphinge'){ M.opt.sup=q; M.opt.hinge=q; } else M.opt[p]=q; save(); draw(); }
   else if(a==='import') fileImport(); else if(a==='print') printModel();
   else if(a==='struct'){ commit(()=>{ M.opt.truss=p==='truss'; }); ui.msg=M.opt.truss?'Truss analysis: every joint is pinned and members carry axial force only. Apply loads at the nodes.':'Frame analysis.'; renderTop(); }
+  else if(a==='help'){ if(p==='tour') tourOpen(0); else window.open(p==='guide'?GUIDE_URL:ISSUES_URL,'_blank','noopener'); }
   else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,ros:toolRosette,fail:toolFailure,comp:toolComposite,obl:toolOblique,sc:toolShearCenter,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,ulm:toolUnitLoad,fm:toolForceMethod,tors:toolTorsion,pv:toolVessel,cb:toolCurved,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
   else if(a==='units') dlgUnits(); else if(a==='sign') dlgSign(); else if(a==='about') dlgAbout(); else if(a==='totals') dlgTotals(); else if(a==='limits') dlgLimits();
   else if(a==='new') fileNew(); else if(a==='open') fileOpen(); else if(a==='save') fileSave(); else if(a==='clip') exportClip(); else if(a==='vexp'){ if(p==='png') savePNG($('#cv'),(fileName||'model')+'.png'); else exportVector(p); } else if(a==='lines') exportLines(p); }
