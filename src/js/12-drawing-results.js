@@ -14,7 +14,7 @@ function drawDeformed(){ const P=C(), f=curScale()*(ui.anim?ui.animK:1);
   for(const e of byNode.values()) e.t.forEach((t,i)=>{ const s=`${nm} = ${t}`, w=ctx.measureText(s).width; const x=Math.min(Math.max(e.p[0],w/2+3),W-w/2-3); text(s,x,e.p[1]+12+i*13,P.sel); });
 }
 // Influence-line values: dimensionless for N and V, length (the Length unit) for M, each with its own format from the Units dialog.
-function fmtIL(q,v){ return q==='M'?fmtNum(toD('len',v),M.units.ilM.f,M.units.ilM.d):fmtNum(v,M.units.ilF.f,M.units.ilF.d); }
+function fmtIL(q,v){ if(q==='D') return fmtNum(toD(ui.il&&ui.il.comp==='Rz'?'rot':'disp',v),'e',3); return q==='M'?fmtNum(toD('len',v),M.units.ilM.f,M.units.ilM.d):fmtNum(v,M.units.ilF.f,M.units.ilF.d); }
 const IL_NAME={N:'axial force',V:'shear force',M:'bending moment'};
 // As in Ftool: the line is cut at the section; each straight piece gets its end ordinates and values (one value in the middle when it is constant). The section is a red dot.
 function drawIL(){ const P=C(), il=ui.il; if(!il) return; const f=curScale(), q=ui.q;

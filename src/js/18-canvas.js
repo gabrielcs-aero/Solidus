@@ -78,7 +78,7 @@ function resultClick(sx,sy){ if(!RES||!RES.ok) return; const hm=hitMember(sx,sy,
 // Value at a point, written to the message line in Ftool's wording
 function pointQuery(hm){ if(ui.res==='env'){ envQuery(hm); return; } const r=RES.rm.get(hm.m.id); if(!r) return; const x=hm.t*r.L; ui.pq={mid:r.m.id,x}; const pos=`at local pos.: x = ${fqu('len',x)}  L = ${fqu('len',r.L)}  -  `;
   if(ui.res==='il'){ if(!ui.il) return; const line=ui.il.lines.find(l=>l.r===r); if(!line) return; let best=line.pts[0]; line.pts.forEach(p=>{ if(Math.abs(p.a-x)<Math.abs(best.a-x)) best=p; });
-    ui.msg=`Influence line ${pos}Value: ${fmtIL(ui.q,best.v)}${ui.q==='M'?' '+U('len'):''}`; return; }
+    ui.msg=`Influence line${ui.q==='D'?` of ${ui.il.comp}`:''} ${pos}Value: ${fmtIL(ui.q,best.v)}${ui.q==='M'?' '+U('len'):ui.q==='D'?` ${U(ui.il.comp==='Rz'?'rot':'disp')}/${U('force')}`:''}`; return; }
   if(ui.q==='D'){ const d=r.defl(x); ui.msg=`Displ./rotat. ${pos}Dx: ${fmtNum(toD('disp',d[0]),'e',3)} ${U('disp')}  Dy: ${fmtNum(toD('disp',d[1]),'e',3)} ${U('disp')}  Rz: ${fmtNum(toD('rot',r.rotAt(x)),'e',3)} ${U('rot')}`; return; }
   const v=r.val(ui.q,x), nm={N:'Axial force',V:'Shear force',M:'Bending moment'}[ui.q];
   ui.msg=`${nm} ${pos}Value: ${fqu(QN[ui.q][1],v)}${ui.q==='N'?(v>1e-9?' - Tension':v<-1e-9?' - Compression':''):''}`; }

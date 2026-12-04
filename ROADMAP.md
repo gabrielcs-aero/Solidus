@@ -102,6 +102,12 @@ Follows the course content in order: stress analysis, theory of elasticity, fail
 
 - [x] Several models open at once, one per tab, each with its own undo history, view, results mode and selection; kept in the browser between visits; safe with two windows open
 
+## New analyses (session 8)
+
+- [x] Second-order (P-Delta) analysis (Tools > Buckling)
+- [x] Vibration modes and frequencies (Tools > Dynamics)
+- [x] Influence lines of displacements and rotations
+
 ## Gaps closed in session 8
 
 - [x] Prescribed support displacements per load case

@@ -16,7 +16,8 @@ function menuItems(name){ const d=M.disp, o=M.opt, ck=(on)=>on?'chk':'';
     ['Axial Deformation...','tool:axial'],
     sub('Deflection',[['Double Integration...','tool:defl'],['Singularity Functions...','tool:sing'],['Superposition...','tool:sup']]),
     sub('Energy Methods',[['Unit-Load Method and Strain Energy...','tool:ulm'],['Force Method...','tool:fm']]),
-    sub('Buckling',[['Euler Buckling of Members...','tool:buck'],['Frame Buckling...','tool:fbuck']]),'-',
+    sub('Buckling',[['Euler Buckling of Members...','tool:buck'],['Frame Buckling...','tool:fbuck'],['Second-Order Analysis (P-Delta)...','tool:pdelta']]),
+    sub('Dynamics',[['Vibration Modes...','tool:vib']]),'-',
     ['Torsion...','tool:tors'],['Pressure Vessels...','tool:pv'],['Curved Beams...','tool:cb']]; }
   if(name==='options') return [['Analysis',null,'',false,'',[['Linear Elastic','noop','',true,'chk']]],'-',
     ['Support and Hinge Display Size',null,'',false,'',sizes('suphinge',o.sup)],['Load Display Size',null,'',false,'',sizes('load',o.load)],['Text Display Size',null,'',false,'',sizes('text',o.text)],'-',
@@ -44,7 +45,7 @@ function menuClick(e){ const b=e.target.closest('[data-mact]'); if(!b||b.disable
   else if(a==='import') fileImport(); else if(a==='print') printModel();
   else if(a==='struct'){ commit(()=>{ M.opt.truss=p==='truss'; }); ui.msg=M.opt.truss?'Truss analysis: every joint is pinned and members carry axial force only. Apply loads at the nodes.':'Frame analysis.'; renderTop(); }
   else if(a==='help'){ if(p==='tour') tourOpen(0); else window.open(p==='guide'?GUIDE_URL:ISSUES_URL,'_blank','noopener'); }
-  else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,ros:toolRosette,fail:toolFailure,comp:toolComposite,obl:toolOblique,sc:toolShearCenter,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,ulm:toolUnitLoad,fm:toolForceMethod,tors:toolTorsion,pv:toolVessel,cb:toolCurved,buck:toolBuckling,fbuck:toolFrameBuckling})[p]?.();
+  else if(a==='tool') ({mohr:()=>toolMohr(),tensor:toolTensor,ros:toolRosette,fail:toolFailure,comp:toolComposite,obl:toolOblique,sc:toolShearCenter,axial:toolAxial,defl:toolDeflection,sing:toolSingular,sup:toolSuperpose,ulm:toolUnitLoad,fm:toolForceMethod,tors:toolTorsion,pv:toolVessel,cb:toolCurved,buck:toolBuckling,fbuck:toolFrameBuckling,pdelta:toolPDelta,vib:toolVibration})[p]?.();
   else if(a==='units') dlgUnits(); else if(a==='sign') dlgSign(); else if(a==='about') dlgAbout(); else if(a==='totals') dlgTotals(); else if(a==='limits') dlgLimits();
   else if(a==='new') fileNew(); else if(a==='open') fileOpen(); else if(a==='save') fileSave(); else if(a==='clip') exportClip(); else if(a==='vexp'){ if(p==='png') savePNG($('#cv'),(fileName||'model')+'.png'); else exportVector(p); } else if(a==='lines') exportLines(p); }
 $('#menu').addEventListener('click',menuClick); $('#menu2').addEventListener('click',menuClick);

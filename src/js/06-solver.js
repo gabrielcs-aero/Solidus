@@ -139,7 +139,18 @@ function samplesX(r,step){ const xs=new Set();
   return [...xs].sort((p,q)=>p-q); }
 
 /* Influence line: unit downward load travelling over all members */
-function influence(S,tid,xs,qn){
+/* Influence line of a displacement (Solidus): by Maxwell's reciprocity, the displacement at section A (component f = Dx, Dy, Du, Dv or Rz of
+   the Deformed box) under a unit downward load at x equals −v_y(x) of the structure loaded only by a unit force (couple) f at A. The virtual
+   model is the unit-load method's (the member is split at A); values in length (or radians) per unit force. */
+function influenceD(S,tid,xs){ const T=S.rm.get(tid); if(!T) return null; const comp=ui.defComp&&ui.defComp!=='none'?ui.defComp:'Dy', c=T.c, s=T.s;
+  const f=comp==='Dx'?[1,0,0]:comp==='Dy'?[0,1,0]:comp==='Du'?[c,s,0]:comp==='Dv'?[-s,c,0]:[0,0,1], tol=1e-9*T.L, atI=xs<=tol, atJ=xs>=T.L-tol;
+  const Vm=unitLoadModel(atI?T.m.i:atJ?T.m.j:null,0,atI||atJ?null:{mid:tid,a:xs}), it=Vm.lists.nodal.find(o=>o.id==='ul_1'); [it.fx,it.fy,it.mz]=f;
+  const Su=analyze(Vm); if(!Su.ok) return null; const sp=Vm.ulSplit, out=[]; let ext=0;
+  for(const r of S.recs){ const n=Math.max(12,Math.round(24*r.L/Math.max(1e-9,maxLen(S)))), as=new Set(); for(let i=0;i<=n;i++) as.add(r.L*i/n); if(r===T) as.add(xs);
+    const vy=a=>sp&&r.m.id===sp.m1?(a<=xs?Su.rm.get(sp.m1).defl(a)[1]:Su.rm.get(sp.m2).defl(a-xs)[1]):Su.rm.get(r.m.id).defl(a)[1];
+    const pts=[...as].sort((p,q)=>p-q).map(a=>({a,v:-vy(a)})); pts.forEach(p=>ext=Math.max(ext,Math.abs(p.v))); out.push({r,pts}); }
+  return {lines:out,ext,tid,xs,qn:'D',comp}; }
+function influence(S,tid,xs,qn){ if(qn==='D') return influenceD(S,tid,xs);
   const T=S.rm.get(tid); if(!T) return null; const out=[]; const nd=S.nd; let ext=0;
   const ilAt=(r,a)=>{
     const L=r.L,b=L-a,Pa=-r.s,Pw=-r.c;

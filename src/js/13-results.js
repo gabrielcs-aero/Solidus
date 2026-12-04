@@ -12,7 +12,7 @@ function enterResults(mode,q){
     if(item('train',M.cur.train)){ // as in Ftool: with a target train the influence line needs a load-train path
       const S=analyze(M); if(!S.ok){ ui.msg=S.error; renderTop(); return; }
       if(!(ids.length?trainPath(S,ids):defaultTrainPath(S))){ clearSel(); msgBox(IL_TRAIN_ALERT); renderAll(); return; } } }
-  ui.pq=null; if(q) ui.q=q; ui.res=mode; if(mode==='il'&&'DSF'.includes(ui.q)) ui.q='M'; ui.scaleVal={}; ui.pot=0; $('#pot').value=0; ui.tool='results'; ui.pts=[]; ui.info=null; recompute();
+  ui.pq=null; if(q) ui.q=q; ui.res=mode; if(mode==='il'&&'SF'.includes(ui.q)) ui.q='M'; ui.scaleVal={}; ui.pot=0; $('#pot').value=0; ui.tool='results'; ui.pts=[]; ui.info=null; recompute();
   if(mode==='il'&&!ui.il){ ui.ilPick=true; } renderAll(); }
 function exitResults(){ ui.lcView=null; ui.fbd=null; ui.pq=null; ui.res=null; ui.il=null; ui.ilTr=null; ui.env=null; RES=null; ui.info=null; $('#ssv').hidden=true; }
 function resMsg(){ if(!RES||!RES.ok) return RES?RES.error:''; const w=RES.warn&&RES.warn.length?RES.warn[0]+'  ':'';

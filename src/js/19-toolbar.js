@@ -4,7 +4,7 @@ $$('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 $$('[data-panel]').forEach(b=>b.onclick=()=>{ ui.panel=b.dataset.panel; ui.creating=null; ui.renaming=null; ui.info=null; renderAll(); });
 $$('[data-rmode]').forEach(b=>b.onclick=()=>enterResults(b.dataset.rmode,ui.res==='il'&&b.dataset.rmode==='diag'?ui.q:null));
 $$('[data-q]').forEach(b=>b.onclick=()=>{ if(ui.res){ ui.q=b.dataset.q; ui.pq=null; if(ui.res==='il'){ ui.il=null; ui.ilPick=true; } if(ui.res==='env') recompute(); ui.scaleVal={}; ui.pot=0; $('#pot').value=0; ui.msg=''; renderAll(); } else enterResults('diag',b.dataset.q); });
-$('#defComp').onchange=e=>{ ui.defComp=e.target.value; draw(); };
+$('#defComp').onchange=e=>{ ui.defComp=e.target.value; if(ui.res==='il'&&ui.q==='D'&&ui.il&&RES&&RES.ok){ ui.il=influence(RES,ui.il.tid,ui.il.xs,'D'); ilTrainCalc(); ui.scaleVal={}; ui.msg=''; renderAll(); return; } draw(); };
 $('#trainSel').onchange=e=>{ M.cur.train=e.target.value||null; save();
   if(ui.res==='il'&&M.cur.train&&RES&&RES.ok&&!ilTrainPath(RES)){ msgBox(IL_TRAIN_ALERT); }
   if(ui.res==='il'){ ilTrainCalc(); ui.msg=''; } renderAll(); };

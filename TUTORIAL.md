@@ -169,6 +169,16 @@ Course codes: **MS1** = FGA0154 Mechanics of Solids 1, **MS2** = FGA0179 Mechani
 
 ![Frame buckling](docs/img/tool-fbuck.png)
 
+**Second-Order Analysis (P-Delta)** (Beyond). Equilibrium on the deformed shape: (K + K_G)·D = F with the axial forces of the first-order analysis, compressed members split so the curvature along them (P-δ) counts too. First- and second-order moments and displacements side by side, the ratio M₂/M₁, the first critical load factor and the estimate 1/(1 − 1/λ₁). Picture: the tutorial beam with 5000 kN of axial compression: mid-span M grows from 45.0 to 70.0 kNm (exact beam-column formula 69.96 kNm).
+
+![Second-order analysis](docs/img/tool-pdelta.png)
+
+### Dynamics
+
+**Vibration Modes** (Beyond). Natural frequencies and mode shapes, K·φ = ω²·M·φ, with consistent mass matrices from each member's mass per length γ·A/g (optionally the downward loads taken as masses): ω, f and T of the first six modes and each shape drawn. Picture: the tutorial beam, f₁ = 19.726 Hz against (π/2L²)·√(EI/m̄) = 19.726 Hz.
+
+![Vibration modes](docs/img/tool-vib.png)
+
 ### Other calculators
 
 **Torsion** (MS2: stress analysis, torsion). Stepped circular shafts (τ = T·r/J, φ = TL/GJ per segment, torque diagram) and thin-walled closed sections (q = T/2Am, angle of twist).
@@ -188,5 +198,6 @@ Course codes: **MS1** = FGA0154 Mechanics of Solids 1, **MS2** = FGA0179 Mechani
 Some course topics are in the main program rather than in Tools:
 
 - **Free-body diagrams, equilibrium equations, static determinacy** (MS1: equilibrium of rigid bodies): the Free-Body Diagram results button and File > Totals.
+- **Influence lines of displacements** (Beyond): in influence-line mode the Deformed button gives the influence line of DX, DY, DU, DV or RZ at the picked section (Maxwell's reciprocity: the deflected shape under a unit load there).
 - **N, V, M diagrams, internal forces at a cut, N(x), V(x), M(x) equations, trusses by joints and sections** (MS1: structural analysis): the diagram buttons, the Free-Body Diagram button, and Options > Structure Type > Truss.
 - **Normal and shear stresses in a section, neutral line, shear flow, kern, combined loading** (MS2: stress analysis): the Section Stresses results button.
