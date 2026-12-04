@@ -93,13 +93,13 @@ Save the model with **File > Save** (Ftool `.ftl` format; File > Open reads Ftoo
 
 ## Part 2. The Tools menu
 
-Each calculator opens in its own window. Formulas are written with the numbers substituted, so a result can be checked by hand, and every diagram has a **PNG** button to save it. Many of them work on the current model (its members, sections, materials and analysis results); the others take typed values. The pictures below use the program's built-in example (a 5 m cantilever) unless noted.
+Each calculator opens in its own window. Five of them (Plane Stress and Mohr's Circle, Stress Tensor, Strain Rosette, Failure Criteria, Unsymmetrical Bending) have a **From the model** option: pick a member, slide to a position x along it and a fiber height y across the section (or jump to the member's largest σ1, smallest σ2 or largest τmax), and the tool takes the stress state there, σx = N/A − M·y/I and τxy = −V·Q/(I·b), with the member's material and section. They open on the Section Stresses cut when there is one, and all five share the point picked last. Formulas are written with the numbers substituted, so a result can be checked by hand, and every diagram has a **PNG** button to save it. Many of them work on the current model (its members, sections, materials and analysis results); the others take typed values. The pictures below use the program's built-in example (a 5 m cantilever) unless noted.
 
 Course codes: **MS1** = FGA0154 Mechanics of Solids 1, **MS2** = FGA0179 Mechanics of Solids 2 (UnB). "Beyond" marks topics outside both syllabi.
 
 ### Stress and Strain
 
-**Plane Stress and Mohr's Circle** (MS1: stresses and strains; plane stress and plane strain, Mohr's circle). Type σx, σy, τxy (or the strains) and an angle θ: the stresses on the rotated element, the principal stresses and their directions, the maximum in-plane and absolute shear stress, Mohr's circle and both elements drawn. Section Stresses opens it at any fiber of a cut in the model.
+**Plane Stress and Mohr's Circle** (MS1: stresses and strains; plane stress and plane strain, Mohr's circle). Type σx, σy, τxy (or the strains) and an angle θ: the stresses on the rotated element, the principal stresses and their directions, the maximum in-plane and absolute shear stress, Mohr's circle and both elements drawn. With From the model it follows any point of the structure; Section Stresses also opens it at a fiber of its cut.
 
 ![Plane stress and Mohr's circle](docs/img/tool-mohr.png)
 
@@ -107,11 +107,11 @@ Course codes: **MS1** = FGA0154 Mechanics of Solids 1, **MS2** = FGA0179 Mechani
 
 ![Stress tensor](docs/img/tool-tensor.png)
 
-**Strain Rosette** (MS1: strains; strain gauges are Beyond). Rectangular (0/45/90), delta (0/60/120) or any three gauge angles: εx, εy, γxy, principal strains and directions, the plane-stress principal stresses from E and ν, εz, and a button that opens Mohr's circle of the strains.
+**Strain Rosette** (MS1: strains; strain gauges are Beyond). Rectangular (0/45/90), delta (0/60/120) or any three gauge angles: εx, εy, γxy, principal strains and directions, the plane-stress principal stresses from E and ν, εz, and a button that opens Mohr's circle of the strains. From the model: the readings three gauges would show at the picked point (Hooke's law with the member's E and ν).
 
 ![Strain rosette](docs/img/tool-ros.png)
 
-**Failure Criteria** (MS2: failure criteria). von Mises, Tresca, Mohr-Coulomb and maximum normal stress (Rankine) for a plane stress state, with the safety factors and the envelopes drawn in the σ1–σ2 plane and on Mohr's circle. The Material box takes any model material with its strengths. Below, the largest von Mises stress σv = √(σ² + 3τ²) in every member of the model.
+**Failure Criteria** (MS2: failure criteria). von Mises, Tresca, Mohr-Coulomb and maximum normal stress (Rankine) for a plane stress state, with the safety factors and the envelopes drawn in the σ1–σ2 plane and on Mohr's circle. The Material box takes any model material with its strengths. From the model: the principal stresses at the picked point, checked with that member's material. Below, the largest von Mises stress σv = √(σ² + 3τ²) in every member of the model.
 
 ![Failure criteria](docs/img/tool-fail.png)
 
@@ -121,7 +121,7 @@ Course codes: **MS1** = FGA0154 Mechanics of Solids 1, **MS2** = FGA0179 Mechani
 
 ![Composite section](docs/img/tool-comp.png)
 
-**Unsymmetrical Bending** (Beyond; uses MS1 geometry of masses and MS2 bending). Any model section or a typed polygon: Iy, Iz, Iyz, principal axes, Mohr's circle of inertia, the stress σ(y, z) under N, My and Mz with the general formula, the inclined neutral line and the extreme stresses. N and M can come from a Section Stresses cut.
+**Unsymmetrical Bending** (Beyond; uses MS1 geometry of masses and MS2 bending). Any model section or a typed polygon: Iy, Iz, Iyz, principal axes, Mohr's circle of inertia, the stress σ(y, z) under N, My and Mz with the general formula, the inclined neutral line and the extreme stresses. From the model: the member's section and its N and M at the picked position (Mz stays typed, for bending out of the frame's plane).
 
 ![Unsymmetrical bending](docs/img/tool-obl.png)
 

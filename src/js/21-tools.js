@@ -26,8 +26,8 @@ function ensureRes(){ if(RES&&RES.ok) return RES; const S=analyze(M); return S.o
    σx′ = (σx+σy)/2 + (σx−σy)/2·cos2θ + τxy·sin2θ, τx′y′ = −(σx−σy)/2·sin2θ + τxy·cos2θ; principal σ1,2 = (σx+σy)/2 ± R,
    R = √(((σx−σy)/2)² + τxy²), tan2θp = 2τxy/(σx−σy). Mohr's circle with τ plotted positive downward, so a counterclockwise turn θ of the
    element is a counterclockwise turn 2θ on the circle (the convention of Hibbeler's Mechanics of Materials). Strain: the same with γ/2. */
-function toolMohr(pre){ const p=pre||{}, su=U('stress'), strain=!!p.strain;
-  const body=`<div class="tcols"><div class="tin">
+function toolMohr(pre){ const p=pre||{}, su=U('stress'), strain=!!p.strain, ppOn=!strain&&(!!p.model||(!pre&&ppCut()));
+  const body=`<div class="tcols"><div class="tin">${ppSrcHTML(ppOn)}
     <div class="btnrow" style="justify-content:flex-start"><label class="ck"><input type="radio" name="mm" value="s" ${strain?'':'checked'}> Plane stress</label><label class="ck"><input type="radio" name="mm" value="e" ${strain?'checked':''}> Plane strain</label></div>
     <div id="mIn"></div>${TL.inp('th','θ',fmtNum(p.th||30,'f',1),'deg')}
     ${p.note?`<p class="tnote">${p.note}</p>`:''}<div id="mOut" class="tout"></div></div>
@@ -74,6 +74,9 @@ function toolMohr(pre){ const p=pre||{}, su=U('stress'), strain=!!p.strain;
         TL.txt(g3,lab,cx0,h3-8,'#000'); };
       elem(ex,0,sx,sy,t,`x, y: ${S}x ${isE?fmtNum(sx,'f',0):fq('stress',sx)}, ${S}y ${isE?fmtNum(sy,'f',0):fq('stress',sy)}, ${T}xy ${isE?fmtNum(t,'f',0):fq('stress',t)}`);
       elem(ex2,th,sxp,syp,txp,`θ = ${fmtNum(th*180/Math.PI,'f',1)}°`); };
+    const mmDis=on=>el.querySelectorAll('[name=mm]').forEach(r=>r.disabled=on);
+    ppSource(el,{},pt=>{ if(isE){ isE=false; el.querySelector('[name=mm][value=s]').checked=true; setIn(false); } ppVal(el,'sx',toD('stress',pt.sx)); ppVal(el,'sy',0); ppVal(el,'txy',toD('stress',pt.txy)); ppLock(el,['sx','sy','txy'],true); mmDis(true); run(); },
+      ()=>{ ppLock(el,['sx','sy','txy'],false); mmDis(false); run(); });
     el.addEventListener('input',e=>{ if(e.target.name==='mm'){ isE=e.target.value==='e'; setIn(isE); } run(); }); el.addEventListener('change',e=>{ if(e.target.name==='mm'){ isE=e.target.value==='e'; setIn(isE); run(); } }); run(); }); }
 
 /* ---- Cauchy stress tensor (3D): stress vector on a plane, invariants, principal stresses and directions, Mohr's three circles,
@@ -97,7 +100,7 @@ function safeExpr(src){ const s=String(src).trim()||'0'; if(!/^[0-9xyz+\-*/^().,
   const js=s.replace(/\^/g,'**').replace(/\b(sin|cos|tan|exp|sqrt|log|abs|sinh|cosh|PI|E)\b/g,'Math.$1');
   try{ const f=new Function('x','y','z',`"use strict";return (${js});`); if(!isFinite(f(1.1,1.2,1.3))&&!isNaN(f(1.1,1.2,1.3))) return null; return f; }catch(e){ return null; } }
 function toolTensor(){ const su=U('stress');
-  const body=`<div class="tcols"><div class="tin"><div class="tg3">${['σx','σy','σz','τxy','τyz','τzx'].map((l,i)=>TL.inp('s'+i,l,['100','-50','30','40','0','-20'][i],su,64)).join('')}</div>
+  const body=`<div class="tcols"><div class="tin">${ppSrcHTML(ppCut())}<p class="tnote" style="margin:2px 0">From the model: the plane stress at the picked point (σx along the member, τxy; the other components are zero).</p><div class="tg3">${['σx','σy','σz','τxy','τyz','τzx'].map((l,i)=>TL.inp('s'+i,l,['100','-50','30','40','0','-20'][i],su,64)).join('')}</div>
     <p class="tnote" style="margin:4px 0 0">Plane (unit normal is normalized):</p><div class="tg3">${TL.inp('n0','nx','1','',54)}${TL.inp('n1','ny','1','',54)}${TL.inp('n2','nz','1','',54)}</div><div id="tOut" class="tout"></div></div>
     <div><canvas id="tCv" style="width:380px;height:240px;display:block"></canvas>
     <details class="tdet"><summary><b>Differential equilibrium of a stress field</b></summary><p class="tnote">Enter σ as functions of x, y, z (e.g. 3*x*y - y^2; ${su} with x, y, z in m) and the body force b (${su}/m). Derivatives by central differences at the point.</p>
@@ -131,13 +134,14 @@ function toolTensor(){ const su=U('stress');
       const scl=Math.max(1e-9,...rows.flatMap(r=>[...r.terms.map(Math.abs),Math.abs(r.b)])), z=v=>Math.abs(v)<1e-6*scl?0:v;
       out.innerHTML=`<div class="feq">${rows.map(r=>`<div>∂${nm[r.i][0]}/∂x + ∂${nm[r.i][1]}/∂y + ∂${nm[r.i][2]}/∂z + b${ax[r.i]} = ${r.terms.map(v=>fmtNum(z(v),'f',4)).join(' + ')} + ${fmtNum(z(r.b),'f',4)} = <b>${fmtNum(z(r.res),'f',4)}</b></div>`).join('')}</div>
         <p class="tnote">${rows.every(r=>!z(r.res))?'All three equations are satisfied at this point.':'Not satisfied at this point: this stress field is not in equilibrium with the body force.'}</p>`; };
+    ppSource(el,{},pt=>{ [pt.sx,0,0,pt.txy,0,0].forEach((v,i)=>ppVal(el,'s'+i,toD('stress',v))); ppLock(el,['s0','s1','s2','s3','s4','s5'],true); run(); },()=>{ ppLock(el,['s0','s1','s2','s3','s4','s5'],false); run(); });
     el.addEventListener('input',run); run(); }); }
 
 /* ---- Failure criteria: von Mises, Tresca, Mohr-Coulomb and maximum normal stress for given principal stresses, the plane-stress
    envelopes in the σ1-σ2 plane, and a check of the analyzed model (largest von Mises stress σv = √(σ² + 3τ²) in each member). ---- */
 function toolFailure(){ const su=U('stress'), mats=L_('mat');
   const pre=mats.find(m=>matStrength(m)), selOpts=`<option value="">Typed values</option>${mats.map(m=>`<option value="m:${m.id}"${pre===m?' selected':''}>${esc(m.name)} (${MAT_TYPES[m.type]?.[0]||m.type})</option>`).join('')}`;
-  const body=`<div class="tcols"><div class="tin"><label class="ck">Material <select id="fMat">${selOpts}</select></label><p class="tnote" id="fMatN" style="margin:2px 0 4px"></p><div class="tg3">${TL.inp('s1','σ1',fmtNum(toD('stress',150e3),'f',2),su,64)}${TL.inp('s2','σ2',fmtNum(toD('stress',-60e3),'f',2),su,64)}${TL.inp('s3','σ3','0',su,64)}</div>
+  const body=`<div class="tcols"><div class="tin">${ppSrcHTML(ppCut())}<label class="ck">Material <select id="fMat">${selOpts}</select></label><p class="tnote" id="fMatN" style="margin:2px 0 4px"></p><div class="tg3">${TL.inp('s1','σ1',fmtNum(toD('stress',150e3),'f',2),su,64)}${TL.inp('s2','σ2',fmtNum(toD('stress',-60e3),'f',2),su,64)}${TL.inp('s3','σ3','0',su,64)}</div>
     <div class="tg3">${TL.inp('sy','σY (yield)',fmtNum(toD('stress',250e3),'f',1),su,64)}${TL.inp('st','σt (brittle)',fmtNum(toD('stress',150e3),'f',1),su,64)}${TL.inp('sc','σc (brittle)',fmtNum(toD('stress',600e3),'f',1),su,64)}</div>
     <p class="tnote">Principal stresses in any order (they are sorted). Ductile materials: von Mises and Tresca with the yield stress σY. Brittle materials: Mohr-Coulomb and maximum normal stress with the tensile and compressive strengths σt, σc (magnitudes).</p><div id="fOut" class="tout"></div></div>
     <div><canvas id="fCv" style="width:360px;height:330px;display:block"></canvas><p class="tnote" style="text-align:center">Plane stress (σ3 = 0): von Mises ellipse (blue), Tresca hexagon (green), Mohr-Coulomb (orange).</p><canvas id="mcCv" style="width:360px;height:200px;display:block"></canvas><p class="tnote" style="text-align:center">Mohr-Coulomb on Mohr's plane: the envelope touches the uniaxial tension and compression circles (dashed); the stress circle σ3…σ1 must stay inside.</p></div></div>
@@ -178,6 +182,7 @@ function toolFailure(){ const su=U('stress'), mats=L_('mat');
       rows.sort((a,b)=>b.v-a.v);
       mo.innerHTML=`<table class="mt fbt"><tr><th>Member</th><th>σv max (${su})</th><th>at x</th><th>fiber y</th><th>σ, τ there</th><th>material, σY</th><th>σv/σY</th></tr>${rows.map(o=>`<tr><td>${o.r.m.id}</td><td>${fq('stress',o.v)}</td><td>${fqu('len',o.x)}</td><td>${fqu('sec',o.y)}</td><td>${fq('stress',o.s||0)}, ${fq('stress',o.t||0)}</td><td>${esc(o.r.mat?.name||'')}, ${fq('stress',o.sYm)}${o.own?'':'*'}</td><td class="${o.v>o.sYm?'tT':''}">${fmtNum(o.v/o.sYm,'f',3)}</td></tr>`).join('')}</table>
         <p class="tnote">σ = N/A − M·y/I and τ = V·Q/(I·b) at each fiber of each section (every ${'≈'}5 cm along the member); σv = √(σ² + 3τ²) is the von Mises stress of that plane-stress state. Ratio above 1 (red): yields. Each member uses the yield stress of its own material (σY from its Material Parameters panel, or the literature preset of its type); * the typed σY (generic material without values).</p>`; };
+    ppSource(el,{},pt=>{ const o=el.querySelector('#fMat'), v='m:'+pt.r.m.mat; if([...o.options].some(x=>x.value===v)){ o.value=v; fill(); } ppVal(el,'s1',toD('stress',pt.s1)); ppVal(el,'s2',toD('stress',pt.s2)); ppVal(el,'s3',0); ppLock(el,['s1','s2','s3'],true); run(); },()=>{ ppLock(el,['s1','s2','s3'],false); run(); });
     el.addEventListener('input',run); fill(); run(); }); }
 
 /* ---- Composite section (geometry of masses): parts with holes, centroid, Ix, Iy, Ixy by the parallel-axis theorem, principal axes ----
@@ -613,7 +618,7 @@ function polyInertia(polys){ let A=0,Sy=0,Sz=0,Iyy=0,Izz=0,Iyz=0;   /* in the po
 function toolOblique(){ const su=U('sec'), mu=U('moment'), secs=L_('sec').filter(s=>secGeom(s)||s.type==='circle'||s.type==='ring');
   const cut=ui.res==='diag'&&ui.q==='S'&&ui.cut&&RES&&RES.ok?cutRec():null, cs=cut?sectionStress(cut,ui.cut.xi*cut.L):null, pre=cut&&secs.includes(cut.sec)?cut.sec.id:'poly';
   const body=`<div class="tcols"><div class="tin">
-    <label class="ck">Section <select id="obS"><option value="poly"${pre==='poly'?' selected':''}>Polygon (typed below)</option>${secs.map(s=>`<option value="${s.id}"${s.id===pre?' selected':''}>${esc(s.name)} (${SEC_TYPES[s.type]?.label||s.type})</option>`).join('')}</select></label>
+    ${ppSrcHTML(ppCut())}<label class="ck">Section <select id="obS"><option value="poly"${pre==='poly'?' selected':''}>Polygon (typed below)</option>${secs.map(s=>`<option value="${s.id}"${s.id===pre?' selected':''}>${esc(s.name)} (${SEC_TYPES[s.type]?.label||s.type})</option>`).join('')}</select></label>
     <div id="obP"><p class="tnote" style="margin:4px 0 2px">Vertices y z (${su}), one per line, in order around the outline. Default: unequal angle 150 × 100 × 10.</p><textarea id="obV" style="width:100%;height:84px;font:12px Consolas,monospace">0 0\n100 0\n100 10\n10 10\n10 150\n0 150</textarea></div>
     <div class="tg3">${TL.inp('N','N',fmtNum(toD('force',cs?cs.N:0),'f',2),U('force'),66)}${TL.inp('My','My',fmtNum(toD('moment',cs?-cs.M:10),'f',3),mu,66)}${TL.inp('Mz','Mz',fmtNum(toD('moment',0),'f',3),mu,66)}</div>
     ${cs?`<p class="tnote">N and My = −M taken from the Section Stresses cut (member ${cut.m.id}); add Mz for bending out of the frame's plane.</p>`:''}
@@ -661,6 +666,7 @@ function toolOblique(){ const su=U('sec'), mu=U('moment'), secs=L_('sec').filter
       m.strokeStyle='#C07000'; m.beginPath(); m.moveTo(Xm(Iy),Ym(Iyz)); m.lineTo(Xm(Iz),Ym(-Iyz)); m.stroke();
       for(const [I,v,lab,col] of [[Iy,Iyz,'(Iy, Iyz)','#C07000'],[Iz,-Iyz,'(Iz, −Iyz)','#C07000'],[I1,0,'I1','#D00000'],[I2,0,'I2','#D00000']]){ m.fillStyle=col; m.beginPath(); m.arc(Xm(I),Ym(v),3,0,7); m.fill(); TL.txt(m,lab,Xm(I),Ym(v)+(v>0?-10:12),col); }
       TL.txt(m,"Mohr's circle of inertia (I right, Iyz up)",w2/2,9,'#555'); };
+    const obS=el.querySelector('#obS'); ppSource(el,{fiber:false},pt=>{ if([...obS.options].some(o=>o.value===String(pt.sec.id))) obS.value=String(pt.sec.id); else obS.value='poly'; obS.disabled=true; ppVal(el,'N',toD('force',pt.s.N),2); ppVal(el,'My',toD('moment',-pt.s.M)); ppLock(el,['N','My'],true); run(); },()=>{ obS.disabled=false; ppLock(el,['N','My'],false); run(); });
     el.addEventListener('input',run); el.addEventListener('change',run); run(); }); }
 
 /* ---- Energy methods: the unit-load method (principle of virtual forces) for one displacement of a node, and the strain energy.
@@ -797,7 +803,7 @@ function toolForceMethod(){ const S=ensureRes(); if(!S){ msgBox('Force Method\n\
    ε1,2 = (εx+εy)/2 ± √(((εx−εy)/2)² + (γxy/2)²), tan2θp = γxy/(εx − εy), γmax = ε1 − ε2 (in plane). Plane stress with E, ν:
    σ1 = E/(1−ν²)·(ε1 + ν·ε2), σ2 = E/(1−ν²)·(ε2 + ν·ε1), and ε_z = −ν/(1−ν)·(εx + εy). ---- */
 function toolRosette(){ const ru=ui.rosette||(ui.rosette={type:'rect',th:[0,45,90],e:[60,135,264],E:200e6,nu:.3});
-  const body=`<div class="tcols"><div class="tin">
+  const body=`<div class="tcols"><div class="tin">${ppSrcHTML(ppCut())}<p class="tnote" style="margin:2px 0">From the model: the readings the gauges would show at the picked point, from Hooke's law with the member's E and ν (σy = 0): εx = σx/E, εy = −ν·σx/E, γxy = τxy/G.</p>
     <div class="btnrow" style="justify-content:flex-start">${[['rect','Rectangular (0°, 45°, 90°)'],['delta','Delta (0°, 60°, 120°)'],['gen','Any angles']].map(([v,t])=>`<label class="ck"><input type="radio" name="rsT" value="${v}"${ru.type===v?' checked':''}> ${t}</label>`).join('')}</div>
     <div class="tg3">${['a','b','c'].map((g,i)=>TL.inp('t'+g,'θ'+g,fmtNum(ru.th[i],'f',1),'°',52)).join('')}</div>
     <div class="tg3">${['a','b','c'].map((g,i)=>TL.inp('e'+g,'ε'+g,fmtNum(ru.e[i],'f',1),'µε',60)).join('')}</div>
@@ -826,6 +832,11 @@ function toolRosette(){ const ru=ui.rosette||(ui.rosette={type:'rect',th:[0,45,9
         TL.txt(g,'abc'[i],cx+c*(L+12),cy-s*(L+12),'#0000C0','center','middle','bold 12px Arial'); });
       const c=Math.cos(thp), s=Math.sin(thp); g.setLineDash([5,3]); g.strokeStyle='#D00000'; g.lineWidth=1.5; g.beginPath(); g.moveTo(cx-c*L*1.1,cy+s*L*1.1); g.lineTo(cx+c*L*1.1,cy-s*L*1.1); g.stroke(); g.setLineDash([]); TL.txt(g,'ε1',cx+c*L*1.1+8,cy-s*L*1.1-8,'#D00000');
       TL.txt(g,'Gauges (blue) and the ε1 direction (red)',w/2,10,'#555'); };
+    let rpt=null; const rfill=()=>{ if(!rpt) return; const mt=rpt.mat||{E:2e8,nu:.3}, E=mt.E, nu=mt.nu??.3, G=E/(2*(1+nu)), type=el.querySelector('input[name="rsT"]:checked').value, fixed={rect:[0,45,90],delta:[0,60,120]}[type];
+      const ex=rpt.sx/E, ey=-nu*rpt.sx/E, g=rpt.txy/G; ['a','b','c'].forEach((k,i)=>{ const t=(fixed?fixed[i]:TL.read(el,'t'+k))*Math.PI/180; ppVal(el,'e'+k,1e6*(ex*Math.cos(t)**2+ey*Math.sin(t)**2+g*Math.sin(t)*Math.cos(t)),2); });
+      ppVal(el,'E',toD('E',E),0); ppVal(el,'nu',nu,2); };
+    el.addEventListener('input',e=>{ if(rpt&&(/^t[abc]$/.test(e.target.dataset.k||'')||e.target.name==='rsT')) rfill(); },true);
+    ppSource(el,{},pt=>{ rpt=pt; rfill(); ppLock(el,['ea','eb','ec','E','nu'],true); run(); },()=>{ rpt=null; ppLock(el,['ea','eb','ec','E','nu'],false); run(); });
     el.addEventListener('input',run); el.addEventListener('change',run);
     el.querySelector('[data-rsmohr]').onclick=()=>{ if(!cur) return; const c=cur; closeDlg(); toolMohr({strain:true,ex:c.ex,ey:c.ey,gxy:c.gxy,th:30}); }; run(); }); }
 

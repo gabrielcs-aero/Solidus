@@ -102,6 +102,10 @@ Follows the course content in order: stress analysis, theory of elasticity, fail
 
 - [x] Several models open at once, one per tab, each with its own undo history, view, results mode and selection; kept in the browser between visits; safe with two windows open
 
+## Tools tied to the model
+
+- [x] One shared point picker (member, position, fiber height, jumps to the largest σ1, smallest σ2, largest τmax) feeding Mohr's circle, Stress Tensor, Strain Rosette (predicted gauge readings), Failure Criteria (with the member's material) and Unsymmetrical Bending (section, N and M of the member)
+
 ## Learning aids
 
 - [x] Help > Getting Started: guided walkthrough in the program (simply supported beam, from drawing to a point query)

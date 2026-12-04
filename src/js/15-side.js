@@ -245,8 +245,7 @@ function act(a){ const P=ui.panel, [cmd,arg]=a.split(':'); ui.msg='';
   if(cmd==='fbdside'&&ui.fbd){ ui.fbd.side=arg; renderAll(); return; }
   if(cmd==='fbdtc'&&ui.fbd){ ui.fbd.side=+arg; renderAll(); return; }
   if(cmd==='smohr'){ const r=cutRec(); if(!r) return; const s=sectionStress(r,ui.cut.xi*r.L), yv=pnum($('#mohrY')?.value), y=Math.max(-s.cLow,Math.min(s.cUp,fromD('sec',yv??0)));
-    let tau=0; if(s.taus){ let best=s.taus[0]; s.taus.forEach(p=>{ if(Math.abs(p.yf-y)<Math.abs(best.yf-y)) best=p; }); tau=-Math.sign(s.V)*Math.abs(best.tau); } else if(s.As>0) tau=-s.V/s.As*(Math.abs(y)<1e-12?1:0);
-    toolMohr({sx:s.sig(y),sy:0,txy:tau,th:0,note:`From member ${r.m.id} at x = ${fqu('len',s.x)}, fiber y = ${fqu('sec',y)}: σx = N/A − M·y/I along the member, σy = 0, τxy = −V·Q/(I·b) (x along the member from node ${r.m.i}, y toward the upper fibers).`}); return; }
+    ui.pp={mid:r.m.id,xi:ui.cut.xi,eta:(y+s.cLow)/(s.cUp+s.cLow),cutKey:r.m.id+':'+ui.cut.xi}; toolMohr({model:true}); return; }
   if(cmd==='scut'&&ui.cut){ ui.cut.xi=Math.min(1,Math.max(0,+arg)); renderAll(); return; }
   if(cmd==='smax'&&RES&&RES.ok){ const b=maxStress(arg), nm=arg==='t'?'tension':'compression';
     if(!b||(arg==='t'?b.v<=0:b.v>=0)){ ui.msg=`No fiber is in ${nm}.`; renderAll(); return; }
