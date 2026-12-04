@@ -119,7 +119,7 @@ function panelSup(){ const s=M.cur.sup;
    <fieldset class="fs"><div class="fl"><label>Angle:</label><input data-k="sup.ang" data-cat="none" value="${fmtNum(s.ang,'f',2)}"><span class="u">deg</span></div>
    <div class="fl"><label>H:</label><input data-k="sup.H" data-cat="none" value="${fmtNum(Math.cos(th),'f',2)}"><span class="u">${U('len')}</span></div>
    <div class="fl"><label>V:</label><input data-k="sup.V" data-cat="none" value="${fmtNum(Math.sin(th),'f',2)}"><span class="u">${U('len')}</span></div>${pic}</fieldset>
-   <fieldset class="fs"><legend><label class="ck"><input type="checkbox" data-k="sup.pr" ${s.pr&&anyFix?'checked':''} ${anyFix?'':'disabled'}> Prescribed Displ./Rot.</label></legend>
+   <fieldset class="fs"><legend><label class="ck"><input type="checkbox" data-k="sup.pr" ${s.pr&&anyFix?'checked':''} ${anyFix?'':'disabled'}> Prescribed Displ./Rot.</label>${(M.lcases||[]).length>1?`<span class="tnote" style="display:block;font-size:11px;color:var(--muted)">Values of the current load case (${esc(lcName(M.lcur))})</span>`:''}</legend>
     ${fld('Dx','sup.dx','disp',s.dx)}${fld('Dy','sup.dy','disp',s.dy)}${fld('Rz','sup.rz','rot',s.rz)}</fieldset>
    ${anySpr?`<fieldset class="fs"><legend>Spring Stiffness Values</legend>${fld('Kx','sup.kx','spring',s.kx)}${fld('Ky','sup.ky','spring',s.ky)}${fld('Kz','sup.kz','rspring',s.kz)}</fieldset>`:''}`; }
 function panelHinge(){ const h=M.cur.hinge, o=(v,lbl,icon)=>`<button class="ib" data-act="hinge:${v}" aria-pressed="${h===v}" title="${lbl}" style="width:46px">${icon}</button>`;

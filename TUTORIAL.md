@@ -125,7 +125,7 @@ Course codes: **MS1** = FGA0154 Mechanics of Solids 1, **MS2** = FGA0179 Mechani
 
 ![Unsymmetrical bending](docs/img/tool-obl.png)
 
-**Shear Center** (Beyond; MS2 shear flow). Open thin-walled sections typed as mid-line walls (channel, I, angle, Z and hat presets): shear flow for Vy and Vz with the product-of-inertia terms, drawn on the section, and the position of the shear center.
+**Shear Center** (Beyond; MS2 shear flow). Thin-walled sections typed as mid-line walls, open or closed with any number of cells (channel, I, angle, Z, hat, box and two-cell presets; a closed cell gets the circulating flow that makes ∮q/t ds = 0): shear flow for Vy and Vz with the product-of-inertia terms, drawn on the section, and the position of the shear center.
 
 ![Shear center](docs/img/tool-sc.png)
 
@@ -151,7 +151,7 @@ Course codes: **MS1** = FGA0154 Mechanics of Solids 1, **MS2** = FGA0179 Mechani
 
 ### Energy Methods
 
-**Unit-Load Method and Strain Energy** (Beyond). Any node displacement by virtual work: the virtual system, ∫N·n̄/EA + ∫M·m̄/EI plus shear, thermal, spring and support-movement terms per member, checked against the analysis; the strain energy U and Clapeyron's U = W.
+**Unit-Load Method and Strain Energy** (Beyond). The displacement or rotation of any node, or of any point along a member, by virtual work: the virtual system, ∫N·n̄/EA + ∫M·m̄/EI plus shear, thermal, spring and support-movement terms per member, checked against the analysis; the strain energy U and Clapeyron's U = W.
 
 ![Unit-load method](docs/img/tool-ulm.png)
 

@@ -10,15 +10,24 @@ const fbdTol=v=>1e-9*Math.max(1,v);
 function memLoadRes(r){ const L=r.L, P=L*(r.pi+r.pj)/2, W=L*(r.wi+r.wj)/2, Mi=L*L*(r.wi+2*r.wj)/6, sc=Math.max(Math.abs(P),Math.abs(W),Math.abs(Mi)/L);
   if(!(sc>1e-12)) return null; const xr=Math.abs(W)>1e-9*sc?Mi/W:L/2, couple=Math.abs(W)>1e-9*sc?0:Mi;
   const a=nodeById(r.m.i); return {P,W,Mi,xr,couple,x:a.x+r.c*xr,y:a.y+r.s*xr,fx:P*r.c-W*r.s,fy:P*r.s+W*r.c}; }
-function memLoadName(r){ const lu=item('unif',r.m.ld.u), ll=item('lin',r.m.ld.l); return [lu,ll].filter(Boolean).map(x=>x.name).join(' + '); }
+function memLoadName(r){ if(RES&&RES.combo) return `of ${RES.combo.name}`; const lu=item('unif',r.m.ld.u), ll=item('lin',r.m.ld.l); return [lu,ll].filter(Boolean).map(x=>x.name).join(' + '); }
+/* Nodal loads and member end moments of what is shown: the current load case, or for a combination Σ f·(each case's loads), named after
+   the combination. (Distributed loads already come combined in the analysis: r.pi, r.pj, r.wi, r.wj.) */
+function fbdCombLoads(){ if(RES._cl) return RES._cl; const c=RES.combo, cl={nodal:new Map(),endm:new Map()};
+  for(const k of M.lcases||[]){ const f=+(c.f[k.id]||0); if(!f) continue; const Md=k.id===M.lcur?M:lcModel(k.id);
+    for(const n of Md.nodes){ const ld=item('nodal',n.load); if(!ld) continue; const o=cl.nodal.get(n.id)||{name:c.name,fx:0,fy:0,mz:0}; o.fx+=f*(ld.fx||0); o.fy+=f*(ld.fy||0); o.mz+=f*(ld.mz||0); cl.nodal.set(n.id,o); }
+    for(const m of Md.members){ const le=item('endm',m.ld.e); if(!le) continue; const o=cl.endm.get(m.id)||{name:c.name,ma:0,mb:0}; o.ma+=f*(le.ma||0); o.mb+=f*(le.mb||0); cl.endm.set(m.id,o); } }
+  return RES._cl=cl; }
+function fbdNodal(n){ if(!(RES&&RES.combo)) return item('nodal',n.load); const o=fbdCombLoads().nodal.get(n.id); return o&&(o.fx||o.fy||o.mz)?o:null; }
+function fbdEndm(m){ if(!(RES&&RES.combo)) return item('endm',m.ld.e); const o=fbdCombLoads().endm.get(m.id); return o&&(o.ma||o.mb)?o:null; }
 // External actions on the whole structure (global axes). kind: 'P' point load, 'Q' resultant of a distributed load, 'C' applied couple, 'R' reaction force, 'RM' reaction moment
 function fbdActions(){ const out=[], truss=!!M.opt.truss;
-  for(const n of M.nodes){ const k=RES.idx.get(n.id); if(k==null||!RES.used[k]) continue; const ld=item('nodal',n.load);
+  for(const n of M.nodes){ const k=RES.idx.get(n.id); if(k==null||!RES.used[k]) continue; const ld=fbdNodal(n);
     if(ld&&(ld.fx||ld.fy)) out.push({kind:'P',lbl:`P${n.id}`,desc:`Load ${ld.name}, node ${n.id}`,x:n.x,y:n.y,fx:ld.fx||0,fy:ld.fy||0,node:n});
     if(ld&&ld.mz&&RES.fixed[3*k+2]!==2) out.push({kind:'C',lbl:`C${n.id}`,desc:`Moment ${ld.name}, node ${n.id}`,x:n.x,y:n.y,m:ld.mz,node:n}); }
   for(const r of RES.recs){ const q=memLoadRes(r); if(q){ out.push({kind:'Q',lbl:`Q${r.m.id}`,desc:`Distributed load ${memLoadName(r)}, member ${r.m.id}`,x:q.x,y:q.y,fx:q.fx,fy:q.fy,r,res:q});
       if(q.couple) out.push({kind:'C',lbl:`Cq${r.m.id}`,desc:`Couple of the distributed load, member ${r.m.id}`,x:q.x,y:q.y,m:q.couple,r}); }
-    const le=item('endm',r.m.ld.e); if(le&&!truss){ const a=nodeById(r.m.i), b=nodeById(r.m.j);
+    const le=fbdEndm(r.m); if(le&&!truss){ const a=nodeById(r.m.i), b=nodeById(r.m.j);
       if(le.ma) out.push({kind:'C',lbl:`Ma${r.m.id}`,desc:`End moment ${le.name}, member ${r.m.id} start`,x:a.x,y:a.y,m:le.ma});
       if(le.mb) out.push({kind:'C',lbl:`Mb${r.m.id}`,desc:`End moment ${le.name}, member ${r.m.id} end`,x:b.x,y:b.y,m:le.mb}); } }
   return out.concat(fbdReactions()); }
@@ -50,7 +59,7 @@ function coefText(c,name){ if(Math.abs(c)<1e-12) return null; const s=Math.abs(M
 function eqnText(terms,known,fmtK){ const parts=[]; terms.forEach(t=>{ if(t) parts.push(t); }); if(fmtK(Math.abs(known))!==fmtK(0)) parts.push([known<0,fmtK(Math.abs(known))]);
   if(!parts.length) return '0 = 0'; return parts.map(([neg,s],i)=>(i?(neg?' − ':' + '):(neg?'−':''))+s).join('')+' = 0'; }
 function panelFBD(){ return panelFBD0().replace(/ = no terms = /g,' = '); }
-function panelFBD0(){ const f=ui.fbd, h=['<div class="pt">Free-Body Diagram</div>'];
+function panelFBD0(){ const f=ui.fbd, h=['<div class="pt">Free-Body Diagram</div>']; if(RES&&RES.combo){ const c=RES.combo; h.push(`<p style="margin:0 0 4px">Load combination <b>${esc(c.name)}</b> = ${(M.lcases||[]).filter(k=>+(c.f[k.id]||0)).map(k=>`${fmtNum(+c.f[k.id],'f',2)}·(${esc(k.name)})`).join(' + ')}: every load is the sum of the cases' loads times their factors.</p>`); }
   if(f&&f.t==='m') return h.join('')+fbdMemberPanel(memById(f.id));
   if(f&&f.t==='tc') return h.join('')+trussCutHTML(f.ids,f.side);
   if(f&&f.t==='n') return h.join('')+fbdNodePanel(nodeById(f.id));
@@ -85,7 +94,7 @@ function fbdStatics(acts,O){ const unk=acts.filter(a=>(a.kind==='R'||a.kind==='R
   else h+=`<p style="margin:0">${n} unknown reaction components and three equations of the whole structure.${c.g===0?` The ${n-3} extra equation${n-3>1?'s':''} come from the internal hinges (M = 0 there): isolate the parts by clicking a member or a node.`:` ${c.cls}: equilibrium alone does not give the reactions; the values above come from the stiffness analysis and satisfy the three equations.`}</p>`;
   return h; }
 // Member: forces the nodes exert on it (r.q, local axes, from the analysis), its loads, and its equations in member axes
-function fbdMemberPanel(m){ const r=m&&RES.rm.get(m.id); if(!r) return ''; const a=nodeById(m.i), b=nodeById(m.j), q=r.q, L=r.L, th=Math.atan2(r.s,r.c)*180/Math.PI, ld=memLoadRes(r), le=item('endm',m.ld.e), su=U('force');
+function fbdMemberPanel(m){ const r=m&&RES.rm.get(m.id); if(!r) return ''; const a=nodeById(m.i), b=nodeById(m.j), q=r.q, L=r.L, th=Math.atan2(r.s,r.c)*180/Math.PI, ld=memLoadRes(r), le=fbdEndm(m), su=U('force');
   const ma=le&&!M.opt.truss?le.ma||0:0, mb=le&&!M.opt.truss?le.mb||0:0, P=ld?ld.P:0, Wv=ld?ld.W:0, Mi=ld?ld.Mi:0, mE=[q[2]-ma,q[5]-mb];   /* r.q includes the applied end moments; the node's own moment is the rest */
   let h=`<p style="margin:0 0 4px"><b>Member ${m.id}</b>, node ${m.i} → node ${m.j}, L = ${fqu('len',L)}, θ = ${fmtNum(th,'f',2)}°. Member axes: x′ from node ${m.i} to node ${m.j}, y′ = x′ turned 90° counterclockwise.</p>`;
   const g=(fx,fy)=>[fx*r.c-fy*r.s,fx*r.s+fy*r.c];
@@ -109,8 +118,8 @@ function fbdMemberPanel(m){ const r=m&&RES.rm.get(m.id); if(!r) return ''; const
 // Node: forces from the member ends (opposite of the forces on the members), applied load and reaction, all in global axes at the node
 function fbdNodeActs(n){ const out=[], k=RES.idx.get(n.id);
   for(const r of RES.recs){ if(r.m.i!==n.id&&r.m.j!==n.id) continue; const o=r.m.i===n.id?0:3, q=r.q, fx=-(q[o]*r.c-q[o+1]*r.s), fy=-(q[o]*r.s+q[o+1]*r.c);
-    const le=item('endm',r.m.ld.e), mm=le&&!M.opt.truss?(o?le.mb:le.ma)||0:0; out.push({lbl:`member ${r.m.id}`,fx,fy,m:-(q[o+2]-mm)}); }
-  const ld=item('nodal',n.load); if(ld&&(ld.fx||ld.fy||ld.mz)) out.push({lbl:`load ${ld.name}`,fx:ld.fx||0,fy:ld.fy||0,m:RES.fixed[3*k+2]===2?0:ld.mz||0});
+    const le=fbdEndm(r.m), mm=le&&!M.opt.truss?(o?le.mb:le.ma)||0:0; out.push({lbl:`member ${r.m.id}`,fx,fy,m:-(q[o+2]-mm)}); }
+  const ld=fbdNodal(n); if(ld&&(ld.fx||ld.fy||ld.mz)) out.push({lbl:`load ${ld.name}`,fx:ld.fx||0,fy:ld.fy||0,m:RES.fixed[3*k+2]===2?0:ld.mz||0});
   for(const a of fbdReactions().filter(a=>a.node===n)) out.push({lbl:a.lbl,fx:isCouple(a)?0:a.fx,fy:isCouple(a)?0:a.fy,m:isCouple(a)?a.m:0});
   return out; }
 function fbdNodePanel(n){ if(!n) return ''; const k=RES.idx.get(n.id); if(k==null||!RES.used[k]) return ''; const acts=fbdNodeActs(n);
@@ -130,7 +139,7 @@ function fbdCouple(px,py,m,lbl,col,r=17){ if(!m) return; arc(px,py,r,m,col); if(
 function drawFBD(){ if(!fbdOn()) return; const P=C(), cL=P.load, cR=P.react, f=ui.fbd, val=(v,cat)=>fqu(cat,Math.abs(v));
   if(f&&f.t==='m'){ const r=RES.rm.get(f.id); if(!r) return; const q=r.q, a=nodeById(r.m.i), b=nodeById(r.m.j), [x1,y1]=toS(a.x,a.y), [x2,y2]=toS(b.x,b.y);
     ctx.strokeStyle=P.sel; ctx.lineWidth=3; line(x1,y1,x2,y2);
-    const le=item('endm',r.m.ld.e); for(const [o,[sx,sy],nm] of [[0,[x1,y1],'i'],[3,[x2,y2],'j']]){ const ax=zf(q[o],'force'), tr=zf(q[o+1],'force'), mo=zf(q[o+2]-(le&&!M.opt.truss?(o?le.mb:le.ma)||0:0),'moment');
+    const le=fbdEndm(r.m); for(const [o,[sx,sy],nm] of [[0,[x1,y1],'i'],[3,[x2,y2],'j']]){ const ax=zf(q[o],'force'), tr=zf(q[o+1],'force'), mo=zf(q[o+2]-(le&&!M.opt.truss?(o?le.mb:le.ma)||0:0),'moment');
       if(ax) fbdArrow(sx,sy,ax*r.c,ax*r.s,`${val(ax,'force')}`,cR,{gap:3});
       if(tr) fbdArrow(sx,sy,-tr*r.s,tr*r.c,`${val(tr,'force')}`,cR,{gap:3});
       if(mo) fbdCouple(sx,sy,mo,val(mo,'moment'),cR,15); }
@@ -190,7 +199,7 @@ function cutSide(r,x,side){ const m=r.m, br=partsWithout([m.id]), bridge=br.comp
   const Mwx=Math.abs(Ws)>1e-12?Mw/Ws:(x0+x1)/2;
   if(Math.abs(Ps)>1e-12||Math.abs(Ws)>1e-12) acts.push({lbl:`q on segment`,desc:`Distributed load on the part ${fL(x0)}…${fL(x1)} of member ${m.id}`,x:a.x+c*Mwx,y:a.y+s*Mwx,fx:Ps*c-Ws*s,fy:Ps*s+Ws*c});
   if(Math.abs(Ws)<=1e-12&&Math.abs(Mw)>1e-12) acts.push({lbl:'couple of q',x:pt.x,y:pt.y,m:Mw,kind:'C'});
-  const le=item('endm',m.ld.e), q=r.q;
+  const le=fbdEndm(m), q=r.q;
   if(bridge){ /* the whole part on this side: nodal loads, reactions, member loads and end moments of its members */
     for(const ac of fbdActions()){ const nn=ac.node; if(nn&&br.comp.get(nn.id)===kx) acts.push(ac); else if(ac.r&&ac.r!==r&&br.comp.get(ac.r.m.i)===kx) acts.push(ac);
       else if(ac.kind==='C'&&/^M[ab]\d/.test(ac.lbl)){ const mid=+ac.lbl.slice(2), mm=memById(mid); if(mm&&mm.id!==m.id&&br.comp.get(mm.i)===kx) acts.push(ac); } }

@@ -3,10 +3,14 @@
    M.lcases[k].snap and swapped in by lcSwitch(). A combination is Σ f_k·(case k): every result is linear in the loads, so its displacements,
    reactions, member end forces and member loads are the sums of the cases', and memberFns() rebuilds the member functions from them.
    The envelope of the combinations (max and min at each station over all combinations) is drawn and queried like a load-train envelope.
-   Prescribed support displacements belong to the supports, so they act in every case. .ftl files keep the current case only. */
+   The support conditions (which directions are fixed) are shared by all cases; the prescribed displacements (settlements) belong to each
+   case: snap.pd = {node id: {pr, dx, dy, rz}}. A snapshot without pd (models saved before session 8) leaves them as they are, so they act
+   in every case as before. .ftl files keep the current case only (the format has no load cases). */
 function lcInit(){ if(!M.lcases||!M.lcases.length){ M.lcases=[{id:1,name:'Load Case 01',snap:null}]; M.lcur=1; } if(!M.combos) M.combos=[]; if(!M.lcases.some(c=>c.id===M.lcur)) M.lcur=M.lcases[0].id; }
-function lcSnap(Md=M){ return {nodes:Object.fromEntries(Md.nodes.map(n=>[n.id,n.load??null])),members:Object.fromEntries(Md.members.map(m=>[m.id,{...m.ld}]))}; }
-function lcApply(Md,snap){ Md.nodes.forEach(n=>{ n.load=snap&&snap.nodes[n.id]!=null?snap.nodes[n.id]:null; }); Md.members.forEach(m=>{ const l=snap&&snap.members[m.id]; m.ld={u:l?.u??null,l:l?.l??null,t:l?.t??null,e:l?.e??null}; }); }
+const LC_PD0={pr:false,dx:0,dy:0,rz:0};
+function lcSnap(Md=M){ return {nodes:Object.fromEntries(Md.nodes.map(n=>[n.id,n.load??null])),members:Object.fromEntries(Md.members.map(m=>[m.id,{...m.ld}])),
+  pd:Object.fromEntries(Md.nodes.filter(n=>n.sup&&n.sup.pr).map(n=>[n.id,{pr:true,dx:n.sup.dx||0,dy:n.sup.dy||0,rz:n.sup.rz||0}]))}; }
+function lcApply(Md,snap){ Md.nodes.forEach(n=>{ n.load=snap&&snap.nodes[n.id]!=null?snap.nodes[n.id]:null; if(n.sup&&snap&&snap.pd) Object.assign(n.sup,snap.pd[n.id]||LC_PD0); }); Md.members.forEach(m=>{ const l=snap&&snap.members[m.id]; m.ld={u:l?.u??null,l:l?.l??null,t:l?.t??null,e:l?.e??null}; }); }
 function lcName(id){ const c=(M.lcases||[]).find(x=>x.id===id); return c?c.name:'Load Case 01'; }
 function lcViewName(){ const v=ui.lcView; if(v&&v.t==='k') return (M.combos.find(c=>c.id===v.id)||{name:'Combination'}).name; if(v&&v.t==='env') return 'Envelope of combinations'; return lcName(M.lcur); }
 function lcSwitch(id){ lcInit(); if(id===M.lcur) return; const cur=M.lcases.find(c=>c.id===M.lcur), nx=M.lcases.find(c=>c.id===id); if(!nx) return; cur.snap=lcSnap(); lcApply(M,nx.snap); nx.snap=null; M.lcur=id; }
@@ -33,7 +37,7 @@ function dlgCases(){ lcInit(); const body=()=>`<p style="margin:0">The current l
   dlg('Load Cases',body(),el=>{ const re=()=>{ el.innerHTML=body(); }, newId=()=>Math.max(0,...M.lcases.map(c=>c.id))+1, pad=n=>String(n).padStart(2,'0');
     el.addEventListener('change',e=>{ const t=e.target; if(t.name==='lcCur'){ commit(()=>lcSwitch(+t.value)); re(); } else if(t.dataset.lcn){ const c=M.lcases.find(x=>x.id===+t.dataset.lcn); if(c&&t.value.trim()) commit(()=>{ c.name=t.value.trim(); }); } });
     el.addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
-      if(t.dataset.lcnew!=null){ commit(()=>{ const id=newId(); M.lcases.push({id,name:`Load Case ${pad(id)}`,snap:{nodes:{},members:{}}}); lcSwitch(id); }); re(); }
+      if(t.dataset.lcnew!=null){ commit(()=>{ const id=newId(); M.lcases.push({id,name:`Load Case ${pad(id)}`,snap:{nodes:{},members:{},pd:{}}}); lcSwitch(id); }); re(); }
       else if(t.dataset.lccopy!=null){ commit(()=>{ const id=newId(); M.lcases.push({id,name:`${lcName(M.lcur)} (copy)`,snap:lcSnap()}); lcSwitch(id); }); re(); }
       else if(t.dataset.lcdel){ const id=+t.dataset.lcdel; commit(()=>{ if(id===M.lcur) lcSwitch(M.lcases.find(c=>c.id!==id).id); M.lcases=M.lcases.filter(c=>c.id!==id); M.combos.forEach(k=>{ delete k.f[id]; }); }); re(); } }); }); }
 function dlgCombos(){ lcInit(); const body=()=>`<p style="margin:0">A combination adds the load cases multiplied by their factors. Choose it in the Load Case box to see its results, or "Envelope of combinations" for the largest and smallest values of N, V and M over all of them.</p>
@@ -49,6 +53,6 @@ function renderLcSel(){ lcInit(); const s=$('#lcSel'), opts=M.lcases.map(c=>`<op
   if(s.dataset.o!==opts){ s.innerHTML=opts; s.dataset.o=opts; } const v=ui.lcView; s.value=v&&v.t==='k'?'k'+v.id:v&&v.t==='env'?'env':'c'+M.lcur; s.disabled=ui.res==='il'||(ui.res==='env'&&!(v&&v.t==='env')); }
 $('#lcSel').onchange=e=>{ const v=e.target.value;
   if(v[0]==='c'){ const id=+v.slice(1); const was=ui.lcView; ui.lcView=null; if(was&&was.t==='env'&&ui.res==='env'){ ui.res=null; enterResults('diag','M'); } if(id!==M.lcur) commit(()=>lcSwitch(id)); else { if(ui.res) recompute(); renderAll(); } return; }
-  if(v[0]==='k'){ ui.lcView={t:'k',id:+v.slice(1)}; if(ui.q==='F') ui.q='M'; if(ui.res==='env'||!ui.res){ ui.res=null; enterResults('diag','NVMDS'.includes(ui.q)?ui.q:'M'); } else { recompute(); renderAll(); } return; }
+  if(v[0]==='k'){ ui.lcView={t:'k',id:+v.slice(1)}; ui.fbd=null; if(ui.res==='env'||!ui.res){ ui.res=null; enterResults('diag','NVMDSF'.includes(ui.q)?ui.q:'M'); } else { recompute(); renderAll(); } return; }
   ui.lcView={t:'env'}; enterResults('env','NVM'.includes(ui.q)?ui.q:'M'); };
 $('#bLCase').onclick=()=>dlgCases(); $('#bLCmb').onclick=()=>dlgCombos();

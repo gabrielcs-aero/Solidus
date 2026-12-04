@@ -102,6 +102,14 @@ Follows the course content in order: stress analysis, theory of elasticity, fail
 
 - [x] Several models open at once, one per tab, each with its own undo history, view, results mode and selection; kept in the browser between visits; safe with two windows open
 
+## Gaps closed in session 8
+
+- [x] Prescribed support displacements per load case
+- [x] Free-body diagrams of load combinations
+- [x] Unit-load method at any point along a member
+- [x] Shear center of closed thin-walled sections (any number of cells)
+- [ ] `.ftl` files keep only the current load case: Ftool's format has no load cases (use the Solidus `.json` save to keep them all)
+
 ## Tools tied to the model
 
 - [x] One shared point picker (member, position, fiber height, jumps to the largest σ1, smallest σ2, largest τmax) feeding Mohr's circle, Stress Tensor, Strain Rosette (predicted gauge readings), Failure Criteria (with the member's material) and Unsymmetrical Bending (section, N and M of the member)
