@@ -102,6 +102,11 @@ Follows the course content in order: stress analysis, theory of elasticity, fail
 
 - [x] Several models open at once, one per tab, each with its own undo history, view, results mode and selection; kept in the browser between visits; safe with two windows open
 
+## Polish (session 8)
+
+- [x] Every Tools dialog reviewed at a wide window; labels, the Torsion table and the Torsion G field fixed
+- [x] Compared again with Ftool 4.01 on the owner's current `projeto.ftl` (tip −61.60 mm, equal)
+
 ## New analyses (session 8)
 
 - [x] Second-order (P-Delta) analysis (Tools > Buckling)

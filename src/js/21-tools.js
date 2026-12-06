@@ -324,7 +324,7 @@ function toolDeflection(){ const S=ensureRes(); if(!S){ msgBox('Deflection\n\nTh
       const [g,w,h]=TL.cv(el,'dfCv'), n=200, ys=[...Array(n+1)].map((_,k)=>v(L*k/n)), mx=Math.max(...ys.map(Math.abs),1e-30), X=x=>20+x/L*(w-40), Y=y=>h/2-y/mx*(h/2-24);
       g.strokeStyle='#666600'; g.lineWidth=2; g.beginPath(); g.moveTo(X(0),h/2); g.lineTo(X(L),h/2); g.stroke();
       g.strokeStyle='#0000FF'; g.lineWidth=1.5; g.beginPath(); ys.forEach((y,k)=>k?g.lineTo(X(L*k/n),Y(y)):g.moveTo(X(0),Y(y))); g.stroke();
-      if(xm!=null){ g.fillStyle='#D00000'; g.beginPath(); g.arc(X(xm),Y(vm),3.5,0,7); g.fill(); TL.txt(g,fm(vm),X(xm),Y(vm)+(vm>0?-10:12),'#D00000'); }
+      if(xm!=null){ g.fillStyle='#D00000'; g.beginPath(); g.arc(X(xm),Y(vm),3.5,0,7); g.fill(); TL.txt(g,fm(vm),X(xm)+(X(xm)>w*.8?-6:X(xm)<w*.2?6:0),Y(vm)+(vm>0?12:-10),'#D00000',X(xm)>w*.8?'right':X(xm)<w*.2?'left':'center'); }
       TL.txt(g,`node ${r.m.i}`,X(0),h-8,'#555','left'); TL.txt(g,`node ${r.m.j}`,X(L),h-8,'#555','right'); TL.txt(g,'v(x), scaled',w/2,10,'#555'); };
     el.querySelector('#dfSel').onchange=run; run(); }); }
 
@@ -426,7 +426,7 @@ function toolSingular(){ const S=ensureRes(); if(!S){ msgBox('Singularity Functi
         if(R.hk.includes(k)){ g.fillStyle='#fff'; g.strokeStyle='#000'; g.beginPath(); g.arc(x,Yp(R.v(ch.ts[k])),3.5,0,7); g.fill(); g.stroke(); }
         TL.txt(g,`${id}`,x,h-8,'#555'); });
       g.strokeStyle='#0000FF'; g.lineWidth=1.5; g.beginPath(); ys.forEach((y,k)=>k?g.lineTo(Xp(L*k/N),Yp(y)):g.moveTo(Xp(0),Yp(y))); g.stroke();
-      g.fillStyle='#D00000'; g.beginPath(); g.arc(Xp(xm),Yp(vm),3.5,0,7); g.fill(); TL.txt(g,fm(vm),Xp(xm),Yp(vm)+(vm>0?-10:12),'#D00000'); TL.txt(g,'v(x), scaled; node numbers below',w/2,10,'#555'); };
+      g.fillStyle='#D00000'; g.beginPath(); g.arc(Xp(xm),Yp(vm),3.5,0,7); g.fill(); TL.txt(g,fm(vm),Xp(xm)+(Xp(xm)>w*.8?-6:Xp(xm)<w*.2?6:0),Yp(vm)+(vm>0?12:-10),'#D00000',Xp(xm)>w*.8?'right':Xp(xm)<w*.2?'left':'center'); TL.txt(g,'v(x), scaled; node numbers below',w/2,10,'#555'); };
     el.querySelector('#sfSel').onchange=run; run(); }); }
 
 /* ---- Superposition: the model's loads split into elementary cases (each nodal force, each nodal moment, each distributed, end-moment or
@@ -518,7 +518,7 @@ function toolBuckling(){ const S=ensureRes(); if(!S){ msgBox('Euler Buckling\n\n
     <table class="mt fbt" id="bkT"></table><p class="tnote">Only members in compression are checked; in-plane buckling about the bending axis of the section. Euler's formula holds while σcr stays below the proportional limit of the material.</p>`;
   toolDlg('Euler Buckling',body,el=>{ const run=()=>{ const rows=S.recs.map(r=>{ const N=Math.min(r.N(0),r.N(r.L)), k=K[r.m.id]??guess(r), I=r.P.I, A=r.P.A, E=r.mat.E, Le=k*r.L, Pcr=Math.PI**2*E*I/Le**2, rg=Math.sqrt(I/A);
         return {r,N,k,Pcr,lam:Le/rg,sc:Pcr/A,n:N<0?Pcr/-N:Infinity}; });
-      el.querySelector('#bkT').innerHTML=`<tr><th>Member</th><th>N (${U('force')})</th><th>L</th><th>K</th><th>λ = KL/r</th><th>Pcr (${U('force')})</th><th>σcr (${U('stress')})</th><th>n = Pcr/|N|</th></tr>`+rows.map(o=>`<tr><td>${o.r.m.id}</td><td class="${o.N<-1e-9?'tC':''}">${fq('force',o.N)}</td><td>${fqu('len',o.r.L)}</td><td><input data-bk="${o.r.m.id}" value="${o.k}" style="width:42px"></td><td>${fmtNum(o.lam,'f',1)}</td><td>${fq('force',o.Pcr)}</td><td>${fq('stress',o.sc)}</td><td class="${o.n<1?'tT':''}"><b>${isFinite(o.n)?fmtNum(o.n,'f',2):'— (tension)'}</b></td></tr>`).join(''); };
+      el.querySelector('#bkT').innerHTML=`<tr><th>Member</th><th>N (${U('force')})</th><th>L</th><th>K</th><th>λ = KL/r</th><th>Pcr (${U('force')})</th><th>σcr (${U('stress')})</th><th>n = Pcr/|N|</th></tr>`+rows.map(o=>`<tr><td>${o.r.m.id}</td><td class="${o.N<-1e-9?'tC':''}">${fq('force',o.N)}</td><td>${fqu('len',o.r.L)}</td><td><input data-bk="${o.r.m.id}" value="${o.k}" style="width:42px"></td><td>${fmtNum(o.lam,'f',1)}</td><td>${fq('force',o.Pcr)}</td><td>${fq('stress',o.sc)}</td><td class="${o.n<1?'tT':''}"><b>${isFinite(o.n)?fmtNum(o.n,'f',2):Math.abs(o.N)<1e-9?'— (no axial force)':'— (tension)'}</b></td></tr>`).join(''); };
     el.addEventListener('change',e=>{ const id=e.target.dataset.bk; if(id==null) return; const v=pnum(e.target.value); if(v>0){ K[+id]=v; run(); } }); run(); }); }
 
 /* ---- Linear buckling of the whole frame: (K + λ·Kg)·φ = 0. K is the elastic stiffness, Kg the geometric stiffness built from the axial
@@ -743,7 +743,7 @@ function toolOblique(){ const su=U('sec'), mu=U('moment'), secs=L_('sec').filter
       if(Math.abs(cb)+Math.abs(cc)>0){ const n2=cb*cb+cc*cc, y0=-(N/A)*cb/n2, z0=-(N/A)*cc/n2, dy=cc/Math.sqrt(n2), dz=-cb/Math.sqrt(n2), L=ext*1.4;
         g.save(); g.beginPath(); g.rect(4,18,w-8,h-22); g.clip(); g.strokeStyle='#000'; g.lineWidth=2; g.beginPath(); g.moveTo(X(y0-L*dy),Y(z0-L*dz)); g.lineTo(X(y0+L*dy),Y(z0+L*dz)); g.stroke(); g.restore(); TL.txt(g,'n.l.',X(y0+ext*1.1*dy),Y(z0+ext*1.1*dz)-8,'#000'); }
       for(const [p,col] of [[tmax,'#C00000'],[cmin,'#0000C0']]) if(isFinite(p.v)){ g.fillStyle=col; g.beginPath(); g.arc(X(p.y),Y(p.z),3.5,0,7); g.fill(); TL.txt(g,fq('stress',p.v),X(p.y)+(p.y>=0?8:-8),Y(p.z)+(p.z>=0?-8:8),col,p.y>=0?'left':'right'); }
-      TL.txt(g,`Dashed: principal axes 1, 2; black: neutral line; σ in ${U('stress')}`,w/2,9,'#555');
+      TL.txt(g,`Dashed: principal axes 1, 2; black: neutral line; σ in ${U('stress')}`,6,9,'#555','left','middle','10px Arial');
       /* Mohr's circle of inertia: I to the right, Iyz up */
       const [m,w2,h2]=TL.cv(el,'obMc'), Imin=Math.min(0,I2), s2=Math.min((w2-60)/((I1-Imin)||1),(h2-40)/((2*R)||1e300)), Xm=I=>30+(I-Math.min(0,I2))*s2, Ym=v=>h2/2+4-v*s2;
       m.strokeStyle='#999'; m.lineWidth=1; m.beginPath(); m.moveTo(Xm(Math.min(0,I2)),Ym(0)); m.lineTo(Xm(I1)+10,Ym(0)); m.stroke(); m.beginPath(); m.moveTo(Xm(0),Ym(R)-6); m.lineTo(Xm(0),Ym(-R)+6); m.stroke();
@@ -1016,7 +1016,7 @@ function toolShearCenter(){ const su='mm'; const st=ui.scTxt||(ui.scTxt={pre:'ch
       T.segs.forEach(s=>{ g.strokeStyle='#0000FF'; g.lineWidth=Math.max(1.5,s.t*k); g.lineCap='butt'; g.beginPath(); g.moveTo(X(s.p[0]),Yp(s.p[1])); g.lineTo(X(s.q[0]),Yp(s.q[1])); g.stroke(); });
       g.strokeStyle='#000'; g.lineWidth=1; const cx=X(T.yc), cz=Yp(T.zc); g.beginPath(); g.moveTo(cx-6,cz); g.lineTo(cx+6,cz); g.moveTo(cx,cz-6); g.lineTo(cx,cz+6); g.stroke(); TL.txt(g,'C',cx+9,cz-8,'#000','left');
       const sx=X(T.yc+ysc), sz=Yp(T.zc+zsc); g.fillStyle='#D00000'; g.beginPath(); g.arc(sx,sz,4.5,0,7); g.fill(); TL.txt(g,'SC',sx+8,sz+10,'#D00000','left');
-      TL.txt(g,'Walls (blue), shear flow for Vz (red), C centroid, SC shear center',w/2,10,'#555'); };
+      TL.txt(g,'Walls (blue), shear flow for Vz (red), C centroid, SC shear center',6,10,'#555','left','middle','10px Arial'); };
     el.querySelector('#scP').onchange=()=>{ const v=el.querySelector('#scP').value; st.pre=v; if(SC_PRE[v]) el.querySelector('#scW').value=SC_PRE[v][1]; run(); };
     el.querySelector('#scW').oninput=()=>{ el.querySelector('#scP').value='own'; st.pre='own'; run(); }; run(); }); }
 
@@ -1048,7 +1048,7 @@ function toolVessel(){ const su=U('stress'), lu=U('sec'), st=ui.pvSt||(ui.pvSt={
       out.innerHTML=h+`<p class="tnote">Tension positive. Thin-wall formulas use the inner radius; the thick-wall (Lamé) solution is exact for an elastic cylinder or sphere, and both agree when r/t is large.</p>`;
       const [g,w,hh]=TL.cv(el,'pvCv'), n=60, rs=[...Array(n+1)].map((_,k)=>a+t*k/n), vals=rs.flatMap(r=>[lame.sth(r),lame.srr(r)]), mx=Math.max(...vals.map(Math.abs),1e-30), X=r=>40+(r-a)/t*(w-70), Y=v=>hh/2-v/mx*(hh/2-30);
       g.strokeStyle='#999'; g.beginPath(); g.moveTo(X(a),Y(0)); g.lineTo(X(b),Y(0)); g.stroke(); g.strokeStyle='#ccc'; g.beginPath(); g.moveTo(X(a),20); g.lineTo(X(a),hh-20); g.moveTo(X(b),20); g.lineTo(X(b),hh-20); g.stroke();
-      for(const [f,col,lab] of [[lame.sth,'#C00000','σθ'],[lame.srr,'#0000C0','σr']]){ g.strokeStyle=col; g.lineWidth=1.8; g.beginPath(); rs.forEach((r,k)=>k?g.lineTo(X(r),Y(f(r))):g.moveTo(X(r),Y(f(r)))); g.stroke(); TL.txt(g,`${lab} ${fq('stress',f(a))} → ${fq('stress',f(b))}`,X(a)+4,Y(f(a))+(f(a)>=0?-10:12),col,'left'); }
+      for(const [f,col,lab] of [[lame.sth,'#C00000','σθ'],[lame.srr,'#0000C0','σr']]){ g.strokeStyle=col; g.lineWidth=1.8; g.beginPath(); rs.forEach((r,k)=>k?g.lineTo(X(r),Y(f(r))):g.moveTo(X(r),Y(f(r)))); g.stroke(); TL.txt(g,`${lab} ${fq('stress',f(a))} → ${fq('stress',f(b))}`,X(a)+4,Y(f(a))+(f(a)>=0?12:-10),col,'left'); }
       TL.txt(g,'inner',X(a),hh-10,'#555'); TL.txt(g,'outer',X(b),hh-10,'#555'); TL.txt(g,`Through the wall (Lamé), ${su}`,w/2,10,'#555'); };
     el.addEventListener('input',run); el.addEventListener('change',run); run(); }); }
 
@@ -1079,7 +1079,7 @@ function toolCurved(){ const lu=U('sec'), st=ui.cbSt||(ui.cbSt={sh:'rect',ri:.2,
       g.strokeStyle='#999'; g.beginPath(); g.moveTo(Xs(0),Yr(ri)); g.lineTo(Xs(0),Yr(ro)); g.stroke();
       g.setLineDash([4,3]); g.strokeStyle='#777'; g.beginPath(); rs.forEach((r,k)=>k?g.lineTo(Xs(sStr(r)),Yr(r)):g.moveTo(Xs(sStr(r)),Yr(r))); g.stroke(); g.setLineDash([]);
       g.strokeStyle='#C00000'; g.lineWidth=1.8; g.beginPath(); rs.forEach((r,k)=>k?g.lineTo(Xs(sig(r)),Yr(r)):g.moveTo(Xs(sig(r)),Yr(r))); g.stroke(); g.lineWidth=1;
-      for(const [r,lab,col] of [[R,'R (σ_M = 0)','#C00000'],[rb,'r̄','#555']]){ g.strokeStyle=col; g.beginPath(); g.moveTo(14,Yr(r)); g.lineTo(w-10,Yr(r)); g.setLineDash([2,3]); g.stroke(); g.setLineDash([]); TL.txt(g,lab,w-12,Yr(r)-7,col,'right'); }
+      for(const [r,lab,col] of [[R,'R (σ_M = 0)','#C00000'],[rb,'r̄','#555']]){ g.strokeStyle=col; g.beginPath(); g.moveTo(14,Yr(r)); g.lineTo(w-10,Yr(r)); g.setLineDash([2,3]); g.stroke(); g.setLineDash([]); TL.txt(g,lab,lab==='r̄'?18:w-16,Yr(r)+(lab==='r̄'?8:-7),col,lab==='r̄'?'left':'right','middle','10px Arial'); }
       TL.txt(g,'inner side (center of curvature below)',X0/2+30,hh-10,'#555'); TL.txt(g,'σ: curved (red), straight formula (dashed)',w/2,10,'#555'); };
     el.addEventListener('input',run); el.addEventListener('change',run); run(); }); }
 
@@ -1087,12 +1087,12 @@ function toolCurved(){ const lu=U('sec'), st=ui.cbSt||(ui.cbSt={sh:'rect',ri:.2,
    sections: q = T/(2·Am), τ = q/t, φ = T·L/(4·Am²·G)·Σ(s/t) ---- */
 function toolTorsion(){ const tu=U('moment'), lu=U('len'), su=U('sec'), gu=U('E');
   const segs=ui.tsSegs||(ui.tsSegs=[{T:2,L:1,d:60,di:0,G:80e6},{T:-1,L:.8,d:40,di:0,G:80e6}]);
-  const body=`<div class="tcols"><div class="tin"><h5 class="fbh" style="margin-top:0">Circular shaft (segments from end A)</h5><table class="mt fbt" id="tsT"></table><div class="btnrow" style="justify-content:flex-start;margin:4px 0"><button class="pb" data-ts="add">Add segment</button></div>
+  const body=`<div class="tcols"><div class="tin"><h5 class="fbh" style="margin-top:0">Circular shaft (segments from end A)</h5><div style="overflow-x:auto"><table class="mt fbt" id="tsT"></table></div><div class="btnrow" style="justify-content:flex-start;margin:4px 0"><button class="pb" data-ts="add">Add segment</button></div>
     <p class="tnote">T: internal torque in the segment (${tu}), positive by the right-hand rule along the shaft axis. di = 0 for a solid shaft.</p><div id="tsOut" class="tout"></div></div>
     <div><canvas id="tsCv" style="width:360px;height:220px;display:block"></canvas>
     <h5 class="fbh">Thin-walled closed section</h5><div class="tg3">${TL.inp('tT','T','2',tu,60)}${TL.inp('tA','Am','0.02','m²',60)}${TL.inp('tL','L','1',lu,60)}${TL.inp('tG','G',fmtNum(toD('E',80e6),'f',0),gu,70)}</div>
     <p class="tnote">Walls: length s (mm) and thickness t (mm), one pair per line, e.g. 200 10. Am: area enclosed by the wall mid-line.</p><textarea id="twW" style="width:100%;height:60px;font:12px Consolas,monospace">200 10\n100 6\n200 10\n100 6</textarea><div id="twOut" class="feq"></div></div></div>`;
-  toolDlg('Torsion',body,el=>{ const tab=()=>{ el.querySelector('#tsT').innerHTML=`<tr><th>Seg.</th><th>T (${tu})</th><th>L (${lu})</th><th>d (${su})</th><th>di (${su})</th><th>G (${gu})</th><th></th></tr>`+segs.map((s,i)=>`<tr><td>${i+1}</td>${[['T','moment'],['L','len'],['d','sec'],['di','sec'],['G','E']].map(([k,cat])=>`<td><input data-ti="${i}" data-tf="${k}" data-tc="${cat}" value="${fmtNum(toD(cat,k==='d'||k==='di'?s[k]/1000:s[k]),'f',k==='G'?0:3).replace(/\.?0+$/,'')||'0'}" style="width:58px"></td>`).join('')}<td><button class="pb" style="min-width:0;padding:0 6px" data-ts="del:${i}">✕</button></td></tr>`).join(''); };
+  toolDlg('Torsion',body,el=>{ const tab=()=>{ el.querySelector('#tsT').innerHTML=`<tr><th>Seg.</th><th>T (${tu})</th><th>L (${lu})</th><th>d (${su})</th><th>di (${su})</th><th>G (${gu})</th><th></th></tr>`+segs.map((s,i)=>`<tr><td>${i+1}</td>${[['T','moment'],['L','len'],['d','sec'],['di','sec'],['G','E']].map(([k,cat])=>`<td><input data-ti="${i}" data-tf="${k}" data-tc="${cat}" value="${fmtNum(toD(cat,k==='d'||k==='di'?s[k]/1000:s[k]),'f',k==='G'?0:3).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')||'0'}" style="width:${k==='G'?60:48}px"></td>`).join('')}<td><button class="pb" style="min-width:0;padding:0 6px" data-ts="del:${i}">✕</button></td></tr>`).join(''); };
     const run=()=>{ let tot=0; const out=segs.map((s,i)=>{ const d=s.d/1000, di=s.di/1000, J=Math.PI*(d**4-di**4)/32, tau=s.T*(d/2)/J, phi=s.T*s.L/(s.G*J); tot+=phi; return {i,s,d,di,J,tau,phi,tauIn:di>0?s.T*(di/2)/J:0}; });
       el.querySelector('#tsOut').innerHTML=out.map(o=>`<div class="feq"><div><b>Segment ${o.i+1}</b>: J = π(d⁴ − di⁴)/32 = ${fqu('inertia',o.J)}</div><div>τmax = T·(d/2)/J = ${fqu('moment',o.s.T)}·${fqu('sec',o.d/2)}/J = <b>${fqu('stress',o.tau)}</b>${o.di>0?`, at the inner wall ${fqu('stress',o.tauIn)}`:''}</div><div>φ = T·L/(G·J) = <b>${fmtNum(o.phi,'e',4)} rad</b> (${fmtNum(o.phi*180/Math.PI,'f',3)}°)</div></div>`).join('')+`<div class="feq"><div>Angle of twist of the end B relative to A: φ = Σφᵢ = <b>${fmtNum(tot,'e',4)} rad</b> (${fmtNum(tot*180/Math.PI,'f',3)}°)</div><div>Largest shear stress: <b>${fqu('stress',Math.max(...out.map(o=>Math.abs(o.tau))))}</b></div></div>`;
       const [g,w,h]=TL.cv(el,'tsCv'), Lt=segs.reduce((a,s)=>a+s.L,0)||1, Tm=Math.max(...segs.map(s=>Math.abs(s.T)),1e-12), X=x=>20+x/Lt*(w-40), Y=t=>h/2-t/Tm*(h/2-30);
